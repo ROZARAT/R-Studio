@@ -1,0 +1,3592 @@
+---
+title: ""
+author: ""
+output:
+  pdf_document:
+    toc: false
+    toc_depth: 3
+    latex_engine: xelatex
+  html_document:
+    theme: cosmo
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    number_sections: true
+    code_folding: show
+    highlight: tango
+    df_print: paged
+    fig_caption: true
+    self_contained: true
+header-includes:
+  - \usepackage{titling}
+  - \pretitle{\begin{center}\Huge\bfseries}
+  - \posttitle{\par\end{center}\vskip 1em}
+  - \preauthor{\begin{center}\Large}
+  - \postauthor{\par\end{center}\vskip 1em}
+---
+
+\begin{titlepage}
+\centering
+\vspace*{2.5cm}
+
+{\Huge \textbf{Documentación Simulación Estocástica}}\\[1cm]
+
+{\Large \textbf{José Román Zárate Luna}}\\[0.5cm]
+
+\vspace{1.5cm}
+
+{\Large \textbf{Materia:}}\\
+{\large Simulación Estocástica}\\[1cm]
+
+{\Large \textbf{Docente:}}\\
+{\large Dr. Hugo Corrales}\\[1cm]
+
+{\Large \textbf{Escuela:}}\\
+{\large Universidad La Salle}\\[1cm]
+
+\vfill
+
+{\large Ciudad de México, México}\\[0.2cm]
+{\large Noviembre, 2025}
+
+\end{titlepage}
+
+\newpage
+\tableofcontents
+\newpage
+
+<div style="text-align: justify;">
+
+Este bloque inicial configura el entorno de Python dentro de R mediante la librería **reticulate**. Se especifica la ruta del intérprete de Python que se usará en la simulación y se muestra la información del entorno activo.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE,
+                      message = FALSE, warning = FALSE,
+                      fig.width = 6.5, fig.height = 3.8,
+                      fig.align = "center",
+                      dpi = 160)
+```
+
+```{r setup-python, include=TRUE}
+library(reticulate)
+
+Sys.setenv(
+  RETICULATE_PYTHON = "C:/Users/rmzar/AppData/Local/r-miniconda/envs/r-reticulate/python.exe"
+)
+
+use_python(Sys.getenv("RETICULATE_PYTHON"), required = TRUE)
+
+py_config()
+```
+
+\newpage
+
+# **Generadores Pseudoaleatorios**
+
+## **Generador Congruencial Lineal**
+
+<div style="text-align: justify;">
+
+> **Definición:** El *método de congruencia lineal* genera una sucesión pseudoaleatoria aplicando una recurrencia modular a partir de una semilla.  Es simple, rápido y (con buenos parámetros) produce valores aproximados a \( U(0,1) \).
+
+### *Fórmula del generador:*
+
+$$[ X_{n+1} = (a * X_n + c) \mod m]$$ 
+
+$$U_n = \frac{X_n}{m}$$
+
+### *Parámetros del modelo:*
+
+| Símbolo | Descripción  | Notas                                         |
+|:-------:|--------------|-----------------------------------------------|
+| \(a\)   | Multiplicador| Elegir bien (período/calidad)                 |
+| \(c\)   | Incremento   | Si \(c=0 \Rightarrow\) Lehmer (multiplicativo)|
+| \(m\)   | Módulo       | Grande (p.ej. primo o potencia de 2)          |
+| \(X_0\) | Semilla      | \(0 \le X_0 < m\)                             |
+
+### *Aplicaciones* 
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Juegos** | Modelos probabilísticos y generación de resultados aleatorios en entornos lúdicos. |
+| **Simulación de variables aleatorias** | Creación de muestras que siguen distribuciones teóricas para análisis o experimentación. |
+| **Métodos numéricos** | Aplicación de técnicas iterativas o estocásticas para resolver ecuaciones o integrales. |
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np 
+
+class GeneradorCongruencialLineal:
+
+
+    def __init__(self, a, c, m, semilla):
+        self.a = a
+        self.c = c
+        self.m = m
+        self.x = semilla
+
+    def siguiente(self):
+        """Devuelve el siguiente número pseudoaleatorio normalizado en [0,1)."""
+        self.x = (self.a * self.x + self.c) % self.m
+        return self.x / self.m
+
+    def pseudoaleatorios(self, filas, columnas):
+        """Devuelve una matriz de valores pseudoaleatorios entre 0 y 1."""
+        return np.array([[self.siguiente() for _ in range(columnas)] for _ in range(filas)])
+
+
+gcl = GeneradorCongruencialLineal(a=1664525, c=1013904223, m=2**32, semilla=2023)
+
+muestra = gcl.pseudoaleatorios(5, 4)
+print(muestra)
+```
+
+## **Generador Congruencial Polinomial**
+
+<div style="text-align: justify;">
+
+> **Definición.** Surge como una evolución del generador congruencial lineal. Su principal diferencia radica en que la secuencia no se basa en una relación lineal entre un término y el siguiente, sino en una función polinomial que considera múltiples términos previos para generar el nuevo valor.
+
+### *Fórmula del generador:*
+
+$$ [X_n = \left( \sum_{i=1}^{k} a_i X_{n-i} \right) \mod m]$$
+
+$$U_n = \frac{X_n}{m}$$
+<div style="text-align: left;">
+
+### *Parámetros del modelo:*
+
+| Símbolo | Descripción | Notas |
+|:-------:|--------------|-------|
+| \(X_0, X_1, \ldots, X_{k-1}\) | Semillas iniciales | Valores de inicio de cada secuencia del generador |
+| \(a_1, a_2, \ldots, a_k\) | Coeficientes del polinomio | Determinan la combinación lineal de términos previos |
+| \(m\) | Módulo | Define el rango y el período del generador |
+| \(k\) | Orden del generador | Número de términos anteriores utilizados |
+| \(U_n\) | Valor uniforme | Resultado final, \(U_n \in [0,1)\) |
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Simulación avanzada de Monte Carlo** | Permite generar secuencias pseudoaleatorias de alta calidad para experimentos que requieren estabilidad estadística. |
+| **Criptografía (no crítica)** | Se emplea en contextos donde se necesita aleatoriedad controlada sin requisitos de seguridad extrema. |
+| **Simuladores personalizados** | Sustituye métodos lineales básicos en herramientas hechas a medida que requieren mayor robustez. |
+| **Comparación con GCL** | Supera al Generador Congruencial Lineal (GCL) al producir secuencias más uniformes y de mejor calidad estadística. |
+
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class GeneradorPolinomial:
+    def __init__(self, a, k, m, semilla):
+        self.a = a
+        self.k = k
+        self.m = m
+        self.x = semilla
+
+    def siguiente(self):
+        """Devuelve el siguiente número pseudoaleatorio normalizado en [0,1)."""
+        self.x = (self.a * (self.x ** self.k)) % self.m
+        return self.x / self.m
+
+    def pseudoaleatorios(self, filas, columnas):
+        """Devuelve una matriz de valores pseudoaleatorios entre 0 y 1."""
+        return np.array([[self.siguiente() for _ in range(columnas)] for _ in range(filas)])
+
+
+gcp = GeneradorPolinomial(a=5, k=3, m=997, semilla=7)
+
+print(gcp.pseudoaleatorios(5, 5))
+```
+
+## **Generador Congruencial Multiplicativo**
+
+<div style="text-align: justify;">
+
+> **Definición:** Esta versión representa una simplificación del generador congruencial lineal (GCL), ya que prescinde por completo del término de incremento. Aunque su estructura resulta más elemental que la del GCL completo, puede llegar a ofrecer un rendimiento muy satisfactorio siempre que se realice una selección meticulosa de sus parámetros, como el módulo y el multiplicador.
+
+### *Fórmula del generador:* 
+
+$$[X_{n+1} = (a * X_n ) \mod m]$$ 
+
+$$U_n = \frac{X_n}{m}$$ 
+
+<div style="text-align: left;">
+### *Parámetros del modelo:*
+
+| Símbolo | Descripción | Notas |
+|:-------:|--------------|-------|
+| \(X_0\) | Semilla inicial | Debe ser diferente de cero |
+| \(a\) | Multiplicador | Determina la progresión de la secuencia |
+| \(m\) | Módulo | Define el rango de los valores generados |
+| \(U_n\) | Número pseudoaleatorio | Valor uniforme en el intervalo \([0,1)\) |
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Modelos computacionales básicos** | Utilizado como motor de aleatoriedad en simulaciones simples de Monte Carlo. |
+| **Algoritmos de optimización y búsqueda** | Componente fundamental en métodos iterativos y algoritmos evolutivos. |
+| **Antecedente histórico** | Base para el desarrollo de generadores clásicos ampliamente utilizados. |
+
+
+#### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class GeneradorCongruencialCombinadoMultiple:
+    def __init__(self, m1, m2, b1, b2, semillas_x, semillas_y):
+        self.m1 = m1
+        self.m2 = m2
+        self.b1 = b1  
+        self.b2 = b2  
+        self.x = semillas_x[:]
+        self.y = semillas_y[:]
+
+    def siguiente(self):
+        x_new = (self.b1[0] * self.x[0] + self.b1[1] * self.x[1]) % self.m1
+        y_new = (self.b2[0] * self.y[0] + self.b2[1] * self.y[1]) % self.m2
+
+        self.x = [x_new, self.x[0]]
+        self.y = [y_new, self.y[0]]
+
+      
+        z = (x_new - y_new) % (self.m1 - 1)
+
+        return z / (self.m1 - 1) 
+
+    def pseudoaleatorios(self, filas, columnas):
+        return np.array([[self.siguiente() for _ in range(columnas)] for _ in range(filas)])
+
+
+m1 = 123
+m2 = 131
+b1 = [45, 28]
+b2 = [23, 15]
+semillas_x = [21, 11]
+semillas_y = [19, 7]
+
+gen = GeneradorCongruencialCombinadoMultiple(m1, m2, b1, b2, semillas_x, semillas_y)
+
+print(gen.pseudoaleatorios(2, 5))
+```
+
+## **Generador Congruencial Combinado**
+
+<div style="text-align: justify;">
+
+>**Definición:** Fue concebido para superar las restricciones propias de los generadores individuales. Para lograrlo, integra dos generadores congruenciales básicos en una sola estructura, lo que se traduce en una secuencia numérica con un período significativamente más extenso y un comportamiento estadístico más robusto.
+
+### *Fórmula del generador:* 
+
+$$[X_{n+1} = (a_1 * X_n ) \mod m_1]$$ 
+$$[Y_{n+1} = (a_2 * X_n ) \mod m_2]$$ 
+$$[Z_n = (X_n - Y_n ) \mod m_1]$$ 
+
+$$U_n = \frac{Z_n}{m}$$ 
+
+<div style="text-align: left;">
+### *Parámetros del modelo:*
+
+| Símbolo | Descripción | Notas |
+|:-------:|--------------|-------|
+| \(a_1, a_2\) | Multiplicadores de cada generador congruencial | Controlan la evolución de las secuencias individuales |
+| \(m_1, m_2\) | Módulos de los generadores | Determinan el rango y el período de cada secuencia |
+| \(X_0, Y_0\) | Semillas iniciales | Valores de inicio para cada generador |
+| \(X_n, Y_n\) | Secuencias internas | Resultados intermedios de las recurrencias congruenciales |
+| \(Z_n\) | Combinación de ambas secuencias | Resultado de la diferencia modular entre \(X_n\) y \(Y_n\) |
+| \(U_n\) | Valor uniforme | Número pseudoaleatorio en el intervalo \([0,1)\) |
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Simulaciones estocásticas avanzadas** | Permite realizar experimentos con mayor precisión y confiabilidad al generar secuencias de mejor calidad estadística. |
+| **Generación de números pseudoaleatorios mejorada** | Alternativa superior a los generadores básicos, evitando períodos cortos o patrones predecibles. |
+
+#### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class GeneradorCongruencialCombinado:
+    def __init__(self, m1, m2, b1, b2, x0, y0):
+        self.m1 = m1
+        self.m2 = m2
+        self.b1 = b1
+        self.b2 = b2
+        self.x = x0
+        self.y = y0
+
+    def siguiente(self):
+        self.x = (self.b1 * self.x) % self.m1
+        self.y = (self.b2 * self.y) % self.m2
+
+        z = (self.x - self.y) % (self.m1 - 1)
+
+        return z / (self.m1 - 1)
+
+    def pseudoaleatorios(self, filas, columnas):
+        return np.array([[self.siguiente() for _ in range(columnas)] for _ in range(filas)])
+
+gen = GeneradorCongruencialCombinado(m1=123, m2=131, b1=45, b2=28, x0=21, y0=11)
+
+print(gen.pseudoaleatorios(2, 5))  
+```
+
+## **Generador Congruencial Combinado Múltiple**
+
+<div style="text-align: justify;">
+
+>**Definición:** Este algoritmo representa una evolución del generador congruencial combinado, incorporando un historial más extenso de términos previos en la generación de ambas secuencias, $Xn_1$ e $Yn_1$. Esta "memoria" ampliada permite alcanzar períodos significativamente más largos y una calidad estadística superior en los números producidos.
+
+### *Fórmula del generador:* 
+
+$$ [X_n = \left( \sum_{j=1}^{k} b_1 * X_{n-j} \right) \mod m_1]$$
+$$ [Y_n = \left( \sum_{j=1}^{k} b_2 * Y_{n-j} \right) \mod m_2]$$
+$$[Z_n = (X_n - Y_n ) \mod m_1]$$ 
+
+<div style="text-align: left;">
+
+### *Parámetros del modelo:*
+
+| Símbolo | Descripción | Notas |
+|:-------:|--------------|-------|
+| \(b_{1,j}, b_{2,j}\) | Coeficientes multiplicativos | Ponderan los valores previos de cada secuencia \(X\) e \(Y\) |
+| \(m_1, m_2\) | Módulos de los generadores | Determinan el rango y el período de las secuencias |
+| \(k\) | Orden del generador | Indica cuántos términos previos intervienen en la recurrencia |
+| \(X_0, X_1, \dots, X_{k-1}\); \(Y_0, Y_1, \dots, Y_{k-1}\) | Semillas iniciales | Valores iniciales de cada secuencia \(X\) e \(Y\) |
+| \(X_n, Y_n\) | Secuencias internas | Generadas recursivamente mediante combinaciones lineales moduladas |
+| \(Z_n\) | Combinación de ambas secuencias | Resultado de la diferencia modular entre \(X_n\) y \(Y_n\) |
+| \(U_n\) | Valor uniforme | Número pseudoaleatorio en el intervalo \([0,1)\) |
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Modelado computacional avanzado** | Usado en finanzas, física e investigación científica para simulaciones que requieren alta precisión y estabilidad numérica. |
+| **Generación robusta de pseudoaleatoriedad** | Sustituye a generadores básicos al ofrecer mayor calidad estadística y períodos más largos. |
+
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class GeneradorCongruencialCombinadoMultiple:
+    def __init__(self, m1, m2, b1, b2, semillas_x, semillas_y):
+        if not (len(b1) == len(b2) == len(semillas_x) == len(semillas_y)):
+            raise ValueError("Las longitudes de b1, b2, semillas_x y semillas_y deben ser iguales.")
+        if len(b1) == 0:
+            raise ValueError("k (len(b1)) debe ser > 0.")
+
+        self.m1 = m1
+        self.m2 = m2
+        self.b1 = b1
+        self.b2 = b2
+        self.k = len(b1)
+        self.x = list(semillas_x)
+        self.y = list(semillas_y)
+
+    def siguiente(self):
+        """Genera el siguiente número pseudoaleatorio normalizado en [0,1)."""
+        xn = sum(self.b1[j] * self.x[-(j+1)] for j in range(self.k)) % self.m1
+        yn = sum(self.b2[j] * self.y[-(j+1)] for j in range(self.k)) % self.m2
+
+        self.x.append(xn); self.x.pop(0)
+        self.y.append(yn); self.y.pop(0)
+
+        zn = (xn - yn) % self.m1
+        un = zn / self.m1
+        return un
+
+    def pseudoaleatorios(self, filas, columnas):
+        """Devuelve una matriz (filas x columnas) de números pseudoaleatorios."""
+        return np.array([[self.siguiente() for _ in range(columnas)] for _ in range(filas)])
+
+
+m1 = 123
+m2 = 131
+b1 = [45, 28]
+b2 = [23, 15]
+semillas_x = [21, 11]
+semillas_y = [19, 7]
+
+gen = GeneradorCongruencialCombinadoMultiple(m1, m2, b1, b2, semillas_x, semillas_y)
+
+print(gen.pseudoaleatorios(2, 5))
+
+```
+
+## **Método de Retroalimentación Lineal Secuencial (LFSR)**
+
+<div style="text-align: justify;">
+
+> **Definición:** Es un generador de números pseudoaleatorios que genera secuencias de bits mediante un registro de desplazamiento con retroalimentación lineal. Su funcionamiento se apoya en operaciones binarias (XOR) y destaca por su alta eficiencia computacional.
+
+### *Definición:* 
+
+$$
+b_n = \bigoplus_{i \in T} b_{n - i}
+$$
+
+
+<div style="text-align: left;">
+
+### *Parámetros del modelo:*
+
+| Símbolo | Descripción | Notas |
+|:-------:|--------------|-------|
+| \(b_n\) | Nuevo bit generado | Resultado de la operación de retroalimentación en cada iteración |
+| \(\boldsymbol{\bigoplus}\) | Suma módulo 2 (XOR) | Operador lógico que combina bits para generar el siguiente estado |
+| \(T\) | Conjunto de taps | Posiciones que participan en la retroalimentación del registro |
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Generación de secuencias binarias** | Produce secuencias de bits de manera rápida en aplicaciones de hardware y criptografía elemental. |
+| **Codificación y detección de errores** | Utilizado en la implementación de códigos de verificación como CRC o Hamming. |
+
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class LFSR:
+    """
+    Implementación de un Registro de Desplazamiento con Retroalimentación Lineal (LFSR)
+    """
+
+    def __init__(self, semilla, taps, longitud):
+        """
+        Parámetros:
+        -----------
+        semilla : int
+            Valor inicial del registro en binario (por ejemplo 0b1010101010)
+        taps : list[int]
+            Lista con las posiciones de retroalimentación (empezando desde 0)
+        longitud : int
+            Longitud del registro en bits
+        """
+        self.estado = semilla & ((1 << longitud) - 1)  
+        self.taps = taps
+        self.longitud = longitud
+
+    def _bit_paridad(self, valor):
+        """Calcula la paridad (XOR de todos los bits del valor)"""
+        paridad = 0
+        while valor:
+            paridad ^= valor & 1
+            valor >>= 1
+        return paridad
+
+    def siguiente(self):
+        """Genera el siguiente bit y actualiza el estado"""
+        
+        nuevo_bit = 0
+        for t in self.taps:
+            nuevo_bit ^= (self.estado >> t) & 1
+
+        
+        bit_salida = self.estado & 1
+
+        
+        self.estado = (self.estado >> 1) | (nuevo_bit << (self.longitud - 1))
+
+        return bit_salida
+
+    def genera(self, n_bits):
+        """Genera una lista con n_bits producidos por el LFSR"""
+        return [self.siguiente() for _ in range(n_bits)]
+
+
+
+lfsr = LFSR(semilla=0b1010101010, taps=[9, 6], longitud=10)
+
+print(lfsr.genera(20))
+```
+
+## **Generador LFSR de 4 Bits**
+
+<div style="text-align: justify;">
+
+> **Definición:** Es un generador pseudoaleatorio que emplea un registro de desplazamiento lineal de longitud 4, el cual utiliza operaciones XOR sobre determinados bits de retroalimentación (“taps”) para producir los siguientes valores de la secuencia.
+
+### *Polinomio utilizado:* 
+
+$$[
+x^4 + x^3 + 1
+]$$
+
+Este polinomio es **primitivo** y garantiza un **periodo máximo de $( 2^4 - 1 = 15 $)**.
+
+
+<div style="text-align: left;">
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Simulación en hardware** | Útil para implementar generadores de bits en circuitos digitales sencillos y de bajo costo. |
+| **Criptografía elemental** | Empleado en ejemplos básicos y en enseñanza, aunque no es adecuado para sistemas de seguridad reales. |
+| **Codificación y verificación** | Aplicado en pruebas de secuencias binarias y en esquemas de codificación y detección de errores. |
+
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class LFSR:
+    """
+    Registro de Desplazamiento con Retroalimentación Lineal (LFSR)
+    Indexación: 0 = bit menos significativo (LSB)
+    """
+    def __init__(self, semilla, taps, longitud):
+        if longitud <= 0:
+            raise ValueError("longitud debe ser > 0.")
+        if semilla == 0:
+            raise ValueError("la semilla no puede ser 0.")
+        if not taps:
+            raise ValueError("la lista de taps no puede estar vacía.")
+        if any(t < 0 or t >= longitud for t in taps):
+            raise ValueError(f"Taps fuera de rango [0, {longitud-1}].")
+
+        self.longitud = longitud
+        self.mask = (1 << longitud) - 1
+        self.estado = semilla & self.mask
+        self.taps = list(taps)
+
+    def siguiente(self):
+        """Genera el siguiente bit."""
+        bit_salida = self.estado & 1  
+        nuevo_bit = 0
+        for t in self.taps:
+            nuevo_bit ^= (self.estado >> t) & 1
+        self.estado = ((self.estado >> 1) | (nuevo_bit << (self.longitud - 1))) & self.mask
+        return bit_salida
+
+    def genera(self, filas, columnas=None, convertir=False):
+        """Genera una secuencia o matriz de bits/booleanos."""
+        if columnas is None:
+            seq = [self.siguiente() for _ in range(filas)]
+            return [bool(x) for x in seq] if convertir else seq
+        else:
+            mat = [[self.siguiente() for _ in range(columnas)] for _ in range(filas)]
+            return [[bool(x) for x in fila] for fila in mat] if convertir else mat
+
+
+lfsr4 = LFSR(semilla=0b1010, taps=[3, 0], longitud=4)
+
+
+matriz_bool4 = lfsr4.genera(5, 5, convertir=True)
+
+print("LFSR 4 bits (booleano):")
+for fila in matriz_bool4:
+    print(fila)
+
+print("\nLFSR 4 bits (pseudoaleatorios 0/1):")
+print(np.array(matriz_bool4, dtype=int).ravel())
+```
+
+## **Generador LFSR de 8 Bits**
+
+<div style="text-align: justify;">
+
+> **Definición:** Un registro de desplazamiento con retroalimentación lineal (LFSR) de 8 bits produce secuencias de bits pseudoaleatorias mediante la aplicación de operaciones XOR en posiciones específicas conocidas como taps.
+
+### *Polinomio utilizado:* 
+
+$$[
+x^8 + x^6 + x^5 + x^4 + 1
+]$$
+
+Este polinomio es **primitivo**, lo que permite generar una secuencia de **máximo periodo**:
+
+$$[
+2^8 - 1 = 255
+]$$
+
+<div style="text-align: left;">
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Generación eficiente de bits aleatorios** | Permite obtener secuencias binarias de forma rápida y compacta, optimizando el rendimiento en hardware. |
+| **Sistemas digitales y criptografía ligera** | Utilizado en diseños electrónicos y algoritmos de seguridad básica donde se requiere aleatoriedad controlada. |
+| **Codificación y verificación de datos** | Empleado en cálculos de comprobación (CRC) y pruebas de integridad de secuencias binarias. |
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class LFSR:
+    """
+    Registro de Desplazamiento con Retroalimentación Lineal (LFSR)
+    Indexación: 0 = bit menos significativo (LSB)
+    """
+    def __init__(self, semilla, taps, longitud):
+        if longitud <= 0:
+            raise ValueError("longitud debe ser > 0.")
+        if semilla == 0:
+            raise ValueError("la semilla no puede ser 0.")
+        if not taps:
+            raise ValueError("la lista de taps no puede estar vacía.")
+        if any(t < 0 or t >= longitud for t in taps):
+            raise ValueError(f"Taps fuera de rango [0, {longitud-1}].")
+
+        self.longitud = longitud
+        self.mask = (1 << longitud) - 1
+        self.estado = semilla & self.mask
+        self.taps = list(taps)
+
+    def siguiente(self):
+        """Genera el siguiente bit."""
+        bit_salida = self.estado & 1  
+        nuevo_bit = 0
+        for t in self.taps:
+            nuevo_bit ^= (self.estado >> t) & 1
+        self.estado = ((self.estado >> 1) | (nuevo_bit << (self.longitud - 1))) & self.mask
+        return bit_salida
+
+    def genera(self, filas, columnas=None, convertir=False):
+        """Genera una secuencia o matriz de bits/booleanos."""
+        if columnas is None:
+            seq = [self.siguiente() for _ in range(filas)]
+            return [bool(x) for x in seq] if convertir else seq
+        else:
+            mat = [[self.siguiente() for _ in range(columnas)] for _ in range(filas)]
+            return [[bool(x) for x in fila] for fila in mat] if convertir else mat
+
+
+
+lfsr8 = LFSR(semilla=0b11001010, taps=[7, 5, 4, 3], longitud=8)
+
+
+matriz_bool8 = lfsr8.genera(5, 5, convertir=True)
+
+print("\nLFSR 8 bits (booleano):")
+
+for fila in matriz_bool8:
+    print(fila)
+
+print("\nLFSR 8 bits (pseudoaleatorios 0/1):")
+print(np.array(matriz_bool8, dtype=int).ravel())
+```
+
+## **Generador LFSR de 12 Bits**
+
+<div style="text-align: justify;">
+
+> **Definición:**: Un registro de desplazamiento con retroalimentación lineal (LFSR) de 12 bits produce secuencias de bits pseudoaleatorias mediante la aplicación de operaciones XOR en posiciones específicas conocidas como taps.
+
+### *Polinomio utilizado:* 
+
+$$[
+x^{12} + x^6 + x^4 + x + 1]$$
+
+Este polinomio es **primitivo**, lo que garantiza que la secuencia generada tendrá el **periodo máximo posible**:
+
+$$[
+2^{12} - 1 = 4095
+]$$
+
+<div style="text-align: left;">
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Producción eficiente de secuencias extensas** | Genera grandes conjuntos de bits de forma rápida y con bajo costo computacional, ideal para tareas de simulación o pruebas masivas. |
+| **Cifrado ligero y hardware digital** | Utilizado en sistemas embebidos y dispositivos con recursos limitados que requieren procesos de aleatoriedad controlada. |
+| **Codificación y simulación** | Empleado para crear y evaluar secuencias de prueba en entornos digitales y modelos de comunicación. |
+
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class LFSR:
+    """Registro de Desplazamiento con Retroalimentación Lineal (LFSR)"""
+    def __init__(self, semilla, taps, longitud):
+        if longitud <= 0:
+            raise ValueError("longitud debe ser > 0.")
+        if semilla == 0:
+            raise ValueError("la semilla no puede ser 0.")
+        if not taps:
+            raise ValueError("la lista de taps no puede estar vacía.")
+        if any(t < 0 or t >= longitud for t in taps):
+            raise ValueError(f"Taps fuera de rango [0, {longitud-1}]")
+
+        self.longitud = longitud
+        self.mask = (1 << longitud) - 1
+        self.estado = semilla & self.mask
+        self.taps = list(taps)
+
+    def siguiente(self):
+        bit_salida = self.estado & 1
+        nuevo_bit = 0
+        for t in self.taps:
+            nuevo_bit ^= (self.estado >> t) & 1
+        self.estado = ((self.estado >> 1) | (nuevo_bit << (self.longitud - 1))) & self.mask
+        return bit_salida
+
+    def genera(self, filas, columnas=None, convertir=False):
+        if columnas is None:
+            seq = [self.siguiente() for _ in range(filas)]
+            return [bool(x) for x in seq] if convertir else seq
+        else:
+            mat = [[self.siguiente() for _ in range(columnas)] for _ in range(filas)]
+            return [[bool(x) for x in fila] for fila in mat] if convertir else mat
+
+
+
+lfsr12 = LFSR(semilla=0b101010101010, taps=[11, 10, 8, 5], longitud=12)
+
+matriz_bool12 = lfsr12.genera(5, 5, convertir=True)
+
+print("\nLFSR 12 bits (booleano):")
+for fila in matriz_bool12:
+    print(fila)
+
+print("\nLFSR 12 bits (pseudoaleatorios 0/1):")
+print(np.array(matriz_bool12, dtype=int).ravel())
+```
+
+## **Generador LFSR de 16 Bits**
+
+<div style="text-align: justify;">
+
+> **Definición:**: Un registro de desplazamiento con retroalimentación lineal (LFSR) de 16 bits produce secuencias de bits pseudoaleatorias mediante la aplicación de operaciones XOR en posiciones específicas conocidas como taps.
+
+### *Polinomio utilizado:* 
+
+$$[
+x^{16} + x^{15} + x^9 + x^4 + 1
+]$$
+
+Este polinomio es **primitivo**, lo cual garantiza el **máximo periodo posible**:
+
+$$[
+2^{16} - 1 = 65,\!535
+]$$
+
+<div style="text-align: left;">
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Simulación de secuencias extensas** | Permite generar y analizar grandes volúmenes de datos binarios para estudios de comportamiento y rendimiento. |
+| **Validación y codificación** | Aplicado en pruebas de hardware, detección de errores y sistemas de codificación y verificación. |
+| **Aplicaciones lúdicas y digitales** | Empleado en generadores de juegos, animaciones y circuitos electrónicos que requieren secuencias aleatorias. |
+
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class LFSR:
+    """Registro de Desplazamiento con Retroalimentación Lineal (LFSR)"""
+    def __init__(self, semilla, taps, longitud):
+        if longitud <= 0:
+            raise ValueError("longitud debe ser > 0.")
+        if semilla == 0:
+            raise ValueError("la semilla no puede ser 0.")
+        if not taps:
+            raise ValueError("la lista de taps no puede estar vacía.")
+        if any(t < 0 or t >= longitud for t in taps):
+            raise ValueError(f"Taps fuera de rango [0, {longitud-1}]")
+
+        self.longitud = longitud
+        self.mask = (1 << longitud) - 1
+        self.estado = semilla & self.mask
+        self.taps = list(taps)
+
+    def siguiente(self):
+        bit_salida = self.estado & 1
+        nuevo_bit = 0
+        for t in self.taps:
+            nuevo_bit ^= (self.estado >> t) & 1
+        self.estado = ((self.estado >> 1) | (nuevo_bit << (self.longitud - 1))) & self.mask
+        return bit_salida
+
+    def genera(self, filas, columnas=None, convertir=False):
+        if columnas is None:
+            seq = [self.siguiente() for _ in range(filas)]
+            return [bool(x) for x in seq] if convertir else seq
+        else:
+            mat = [[self.siguiente() for _ in range(columnas)] for _ in range(filas)]
+            return [[bool(x) for x in fila] for fila in mat] if convertir else mat
+
+
+
+lfsr16 = LFSR(semilla=0b1010101010101010, taps=[15, 13, 12, 10], longitud=16)
+
+matriz_bool16 = lfsr16.genera(5, 5, convertir=True)
+
+print("\nLFSR 16 bits (booleano):")
+for fila in matriz_bool16:
+    print(fila)
+
+print("\nLFSR 16 bits (pseudoaleatorios 0/1):")
+print(np.array(matriz_bool16, dtype=int).ravel())
+```
+
+## **Generador LFSR de 20 Bits**
+
+<div style="text-align: justify;">
+
+> **Definición:**: Un registro de desplazamiento con retroalimentación lineal (LFSR) de 20 bits produce secuencias de bits pseudoaleatorias mediante la aplicación de operaciones XOR en posiciones específicas conocidas como taps.
+
+### *Polinomio utilizado:* 
+
+$$[
+x^{20} + x^{17} + 1
+]$$
+
+Este es un polinomio **primitivo**, lo que garantiza un **periodo máximo de**:
+
+$$[
+2^{20} - 1 = 1,\!048,\!575
+]$$
+
+<div style="text-align: left;">
+
+### *Aplicaciones*
+
+| Área | Descripción breve |
+|------|--------------------|
+| **Modelación estocástica avanzada** | Empleado para simular procesos aleatorios prolongados en ámbitos de ingeniería, física y finanzas. |
+| **Pruebas y validación de hardware** | Útil para generar secuencias de testeo y verificación en componentes digitales y sistemas electrónicos. |
+| **Codificación y claves en sistemas embebidos** | Permite crear códigos y claves dentro de dispositivos con recursos limitados, optimizando el uso de aleatoriedad controlada. |
+
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class LFSR:
+    """Registro de Desplazamiento con Retroalimentación Lineal (LFSR)"""
+    def __init__(self, semilla, taps, longitud):
+        if longitud <= 0:
+            raise ValueError("longitud debe ser > 0.")
+        if semilla == 0:
+            raise ValueError("la semilla no puede ser 0.")
+        if not taps:
+            raise ValueError("la lista de taps no puede estar vacía.")
+        if any(t < 0 or t >= longitud for t in taps):
+            raise ValueError(f"Taps fuera de rango [0, {longitud-1}]")
+
+        self.longitud = longitud
+        self.mask = (1 << longitud) - 1
+        self.estado = semilla & self.mask
+        self.taps = list(taps)
+
+    def siguiente(self):
+        bit_salida = self.estado & 1
+        nuevo_bit = 0
+        for t in self.taps:
+            nuevo_bit ^= (self.estado >> t) & 1
+        self.estado = ((self.estado >> 1) | (nuevo_bit << (self.longitud - 1))) & self.mask
+        return bit_salida
+
+    def genera(self, filas, columnas=None, convertir=False):
+        if columnas is None:
+            seq = [self.siguiente() for _ in range(filas)]
+            return [bool(x) for x in seq] if convertir else seq
+        else:
+            mat = [[self.siguiente() for _ in range(columnas)] for _ in range(filas)]
+            return [[bool(x) for x in fila] for fila in mat] if convertir else mat
+
+
+
+lfsr20 = LFSR(semilla=0b10101010101010101010, taps=[19, 17, 2, 0], longitud=20)
+
+matriz_bool20 = lfsr20.genera(5, 5, convertir=True)
+
+print("\nLFSR 20 bits (booleano):")
+for fila in matriz_bool20:
+    print(fila)
+
+print("\nLFSR 20 bits (pseudoaleatorios 0/1):")
+print(np.array(matriz_bool20, dtype=int).ravel())
+```
+
+\newpage
+
+# **Variables Aleatorias Discretas**
+
+## **Distribución Bernoulli**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución de Bernoulli** representa un experimento con dos posibles resultados:
+> **éxito** (\(1\)) con probabilidad \(p\) y **fracaso** (\(0\)) con probabilidad \(1 - p\). Es la base de modelos probabilísticos binarios en simulación y estadística.
+
+### *Función de probabilidad:* 
+
+$$
+P(X = x) =
+\begin{cases}
+p, & \text{si } x = 1 \\
+1 - p, & \text{si } x = 0
+\end{cases}
+$$
+
+<div style="text-align: left;">
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Lanzamiento de moneda** | Modela los resultados “cara” o “cruz”. |
+| **Compra de un cliente** | Indica si un cliente realiza (\(1\)) o no (\(0\)) una compra. |
+| **Prueba de un componente** | Representa si un dispositivo funciona correctamente o falla. |
+
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import numpy as np
+
+class Bernoulli:
+    """
+    Clase para simular variables aleatorias Bernoulli.
+    Genera 0 o 1 según una probabilidad p.
+    """
+
+    def __init__(self, p=0.5, semilla=None):
+        """
+        Parámetros:
+        -----------
+        p : float
+            Probabilidad de éxito (0 < p < 1).
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if not (0 <= p <= 1):
+            raise ValueError("La probabilidad p debe estar en el intervalo [0,1].")
+        self.p = p
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """
+        Genera una muestra de tamaño n de variables Bernoulli(p).
+        Retorna una lista de 0s y 1s.
+        """
+        return np.random.binomial(1, self.p, n).tolist()
+
+bernoulli_sim = Bernoulli(p=0.5)
+muestra = bernoulli_sim.genera(17)
+print("Muestra Bernoulli(p=0.5):")
+print(muestra)
+```
+
+## **Distribución Binomial**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución Binomial** describe el número de éxitos obtenidos en \( n \) ensayos de Bernoulli independientes,  donde cada uno tiene una probabilidad \( p \) de éxito.  Se utiliza ampliamente en estadística y simulación para modelar conteos de eventos con resultados dicotómicos.
+
+### *Función de probabilidad:*
+
+$$
+P(X = k) = \binom{n}{k} p^k (1 - p)^{n - k}
+$$
+---
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Ventas en una muestra** | Número de personas que compran un producto en un grupo de \(10\). |
+| **Tiros libres** | Cantidad de aciertos en una serie de intentos independientes. |
+| **Control de calidad** | Número de piezas defectuosas detectadas en una muestra de producción. |
+
+### *Código en Python por medio de Chunks:*
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')  
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class Binomial:
+    """Simulación de una distribución Binomial(n, p)."""
+
+    def __init__(self, n_bernoulli=1, p=0.5, semilla=None):
+        if not (0 <= p <= 1):
+            raise ValueError("p debe estar en [0,1].")
+        self.n = int(n_bernoulli)
+        self.p = float(p)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, m_muestras=1):
+        """Devuelve una lista con m_muestras de Binomial(n, p)."""
+        return np.random.binomial(self.n, self.p, int(m_muestras)).tolist()
+
+    def grafica(self, m_muestras=1000, bins=None):
+        """Histograma de frecuencias relativas."""
+        datos = self.genera(m_muestras)
+        if bins is None:
+            bins = np.arange(-0.5, self.n + 1.5, 1)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#4e79a7', alpha=0.75
+        )
+        plt.title(f"Distribución Binomial (n={self.n}, p={self.p})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Número de éxitos")
+        plt.ylabel("Frecuencia relativa")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+
+binomial_sim = Binomial(n_bernoulli=8, p=0.37, semilla=123)
+vals = binomial_sim.genera(m_muestras=700)
+print("Primeros valores simulados:", vals[:10])
+binomial_sim.grafica(m_muestras=700)
+```
+
+## **Distribución Geométrica**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución Geométrica** representa el número de ensayos que deben realizarse hasta lograr el **primer éxito** en una secuencia de experimentos de Bernoulli independientes. Es útil para modelar procesos de repetición hasta alcanzar un evento deseado, como fallos, compras o aciertos.
+
+### *Función de probabilidad:*
+
+$$
+P(X = k) = (1 - p)^{k - 1} \cdot p, \quad \text{para } k = 1, 2, 3, \dots
+$$
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Lanzamiento de un dado** | Número de tiradas necesarias hasta obtener un 6. |
+| **Comportamiento del consumidor** | Cantidad de intentos hasta que una persona realiza una compra. |
+| **Confiabilidad de sistemas** | Tiempo o número de eventos hasta la primera falla. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')   
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class Geometrica:
+    """Simulación de una distribución Geométrica(p)."""
+
+    def __init__(self, p=0.5, semilla=None):
+        if not (0 < p <= 1):
+            raise ValueError("p debe estar en el intervalo (0,1].")
+        self.p = float(p)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve n valores de la Geométrica(p) (número de ensayos hasta el 1er éxito)."""
+        return np.random.geometric(self.p, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=None):
+        """Histograma de frecuencias relativas."""
+        datos = self.genera(n)
+        if bins is None:
+            bins = np.arange(1, max(datos) + 2, 1)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#f28e2b', alpha=0.75
+        )
+        plt.title(f"Distribución Geométrica (p={self.p})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Número de ensayos hasta el primer éxito")
+        plt.ylabel("Frecuencia relativa")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()  
+
+
+geometrica_sim = Geometrica(p=0.42, semilla=123)
+valores = geometrica_sim.genera(n=1000)
+print("Primeros 20 valores simulados:", valores[:20])
+geometrica_sim.grafica(n=1000)
+```
+
+## **Distribución Binomial Negativa**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución Binomial Negativa** describe el número total de ensayos necesarios para alcanzar \( r \) **éxitos** en una secuencia de experimentos de Bernoulli independientes, cada uno con una probabilidad \( p \) de éxito.  Se utiliza para modelar procesos donde se repite un evento hasta lograr un número específico de resultados favorables.
+
+### *Función de probabilidad:*
+
+$$
+P(X = k) = \binom{k - 1}{r - 1} \cdot p^r \cdot (1 - p)^{k - r}, \quad \text{para } k = r, r+1, r+2, \dots
+$$
+
+**Donde:**
+
+- \( r \): número de éxitos requeridos  
+- \( k \): número total de ensayos hasta el \( r \)-ésimo éxito  
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Lanzamientos de moneda** | Número de tiradas necesarias hasta obtener 5 caras. |
+| **Ventas en una tienda** | Cuántos clientes deben entrar hasta que 3 realicen una compra. |
+| **Evaluación de desempeño** | Cantidad de intentos para lograr un número determinado de aciertos en pruebas. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class BinomialNegativa:
+    """Simulación de una distribución Binomial Negativa(r, p)."""
+
+    def __init__(self, r=1, p=0.5, semilla=None):
+        if not (r > 0 and 0 < p <= 1):
+            raise ValueError("Se requiere r > 0 y 0 < p <= 1.")
+        self.r = int(r)
+        self.p = float(p)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Genera n observaciones: número de fracasos antes de alcanzar r éxitos."""
+        return np.random.negative_binomial(self.r, self.p, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=None):
+        """Histograma de frecuencias relativas."""
+        datos = self.genera(n)
+        if bins is None:
+            bins = np.arange(0, max(datos) + 2, 1)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#59a14f', alpha=0.75
+        )
+        plt.title(f"Distribución Binomial Negativa (r={self.r}, p={self.p})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Número de fracasos antes de alcanzar r éxitos")
+        plt.ylabel("Frecuencia relativa")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+binomial_negativa_sim = BinomialNegativa(r=4, p=0.25, semilla=123)
+valores = binomial_negativa_sim.genera(n=1000)
+print("Primeros 30 valores simulados:")
+print(valores[:30])
+binomial_negativa_sim.grafica(n=1000)
+```
+
+## **Distribución Uniforme Discreta**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución Uniforme Discreta** asigna la **misma probabilidad** a todos los valores enteros comprendidos entre dos límites \( a \) y \( b \) (inclusive). Se emplea para modelar situaciones donde todos los resultados posibles son igualmente probables.
+
+### *Función de probabilidad:*
+
+$$
+P(X = k) = \frac{1}{b - a + 1}, \quad \text{para } k = a, a+1, ..., b
+$$
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Lanzamiento de un dado** | Simula resultados equiprobables entre \(1\) y \(6\). |
+| **Selección aleatoria** | Elegir un número de matrícula, boleto o participante al azar. |
+| **Toma de decisiones** | Representa elecciones con igual probabilidad entre varias opciones discretas. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class UniformeDiscreta:
+    """Simulación de una distribución Uniforme Discreta(a, b)."""
+
+    def __init__(self, a=1, b=6, semilla=None):
+        if not (a < b):
+            raise ValueError("Debe cumplirse a < b.")
+        self.a = int(a)
+        self.b = int(b)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve n valores enteros en el rango [a, b]."""
+        return np.random.randint(self.a, self.b + 1, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=None):
+        """Histograma de frecuencias relativas."""
+        datos = self.genera(n)
+        if bins is None:
+            bins = np.arange(self.a - 0.5, self.b + 1.5, 1)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#edc948', alpha=0.75
+        )
+        plt.title(f"Distribución Uniforme Discreta (a={self.a}, b={self.b})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores enteros entre a y b")
+        plt.ylabel("Frecuencia relativa")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+uniforme_discreta_sim = UniformeDiscreta(a=1, b=6, semilla=123)
+valores = uniforme_discreta_sim.genera(n=1000)
+print("Primeros 16 valores simulados:")
+print(valores[:16])
+uniforme_discreta_sim.grafica(n=1000)
+```
+
+## **Distribución Poisson**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución de Poisson** describe el número de eventos que ocurren en un intervalo de tiempo o espacio, bajo el supuesto de que dichos eventos son **independientes** y suceden a una **tasa promedio constante** \( \lambda \). Se utiliza ampliamente para modelar conteos de sucesos raros o aleatorios en un periodo determinado.
+
+
+### *Función de probabilidad:*
+
+$$
+P(X = k) = \frac{e^{-\lambda} \lambda^k}{k!}, \quad \text{para } k = 0, 1, 2, \dots
+$$
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Centro de llamadas** | Número de llamadas recibidas por minuto. |
+| **Tráfico vehicular** | Cantidad de autos que pasan por un peaje en una hora. |
+| **Errores tipográficos** | Número de errores en una página de texto. |
+
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class Poisson:
+    """Simulación de una distribución de Poisson(λ)."""
+
+    def __init__(self, lambd=1.0, semilla=None):
+        if not (lambd > 0):
+            raise ValueError("El parámetro λ debe ser positivo.")
+        self.lambd = float(lambd)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve una lista con n valores simulados de Poisson(λ)."""
+        return np.random.poisson(self.lambd, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=None):
+        """Histograma de frecuencias relativas."""
+        datos = self.genera(n)
+        if bins is None:
+            bins = np.arange(0, max(datos) + 2, 1)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#b07aa1', alpha=0.75
+        )
+        plt.title(f"Distribución de Poisson (λ={self.lambd})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Número de eventos")
+        plt.ylabel("Frecuencia relativa")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+poisson_sim = Poisson(lambd=2.39, semilla=123)
+valores = poisson_sim.genera(n=1000)
+print("Primeros 15 valores simulados:")
+print(valores[:15])
+poisson_sim.grafica(n=1000)
+```
+
+## **Distribución Hipergeométrica**
+
+<div style="text-align: justify;">
+
+> **$Definición:$** modela la probabilidad de obtener un número específico de **éxitos** en una muestra de tamaño \( n \), **extraída sin reemplazo** de una población finita de tamaño \( N \) que contiene \( K \) elementos exitosos.  
+
+### *Función de probabilidad:*
+
+$$
+P(X = k) = \frac{\binom{K}{k} \binom{N - K}{n - k}}{\binom{N}{n}}, 
+\quad \text{para } \max(0, n - N + K) \leq k \leq \min(K, n)
+$$
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros*  
+
+- **\( N \)**: tamaño total de la población.  
+- **\( K \)**: número total de elementos exitosos en la población.  
+- **\( n \)**: tamaño de la muestra.  
+- **\( k \)**: número de éxitos observados en la muestra.  
+
+### *Propiedades básicas*  
+- Variable discreta.  
+- No hay reemplazo (la probabilidad cambia en cada extracción).  
+- Media: \( E[X] = n \frac{K}{N} \).  
+- Varianza: \( Var[X] = n \frac{K}{N} \frac{N - K}{N} \frac{N - n}{N - 1} \).  
+
+### *Aplicaciones*  
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Control de calidad** | Número de piezas defectuosas encontradas en una muestra sin reemplazo. |
+| **Biología** | Selección de organismos con una característica genética específica en una muestra limitada. |
+| **Estudios electorales** | Probabilidad de elegir cierto número de votantes de un partido en una encuesta. |
+| **Sorteos o combinatorias** | Probabilidad de aciertos al seleccionar boletos o cartas sin reposición. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class Hipergeometrica:
+    """Simulación de una distribución Hipergeométrica(N, K, n)."""
+
+    def __init__(self, N=50, K=10, n=5, semilla=None):
+        """
+        Parámetros:
+        -----------
+        N : int
+            Tamaño total de la población.
+        K : int
+            Número total de éxitos en la población.
+        n : int
+            Número de extracciones (sin reemplazo).
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if not (0 < K <= N and 0 < n <= N):
+            raise ValueError("Debe cumplirse 0 < K ≤ N y 0 < n ≤ N.")
+        self.N = int(N)
+        self.K = int(K)
+        self.n = int(n)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, m_muestras=1):
+        """Devuelve una lista con m_muestras simuladas de la distribución Hipergeométrica."""
+        return np.random.hypergeometric(self.K, self.N - self.K, self.n, int(m_muestras)).tolist()
+
+    def grafica(self, m_muestras=1000, bins=None):
+        """Histograma de frecuencias relativas."""
+        datos = self.genera(m_muestras)
+        if bins is None:
+            bins = np.arange(min(datos)-0.5, max(datos)+1.5, 1)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#af7aa1', alpha=0.75
+        )
+        plt.title(f"Distribución Hipergeométrica (N={self.N}, K={self.K}, n={self.n})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Número de éxitos en la muestra")
+        plt.ylabel("Frecuencia relativa")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+hipergeometrica_sim = Hipergeometrica(N=50, K=10, n=5, semilla=123)
+valores = hipergeometrica_sim.genera(m_muestras=1000)
+print("Primeros 15 valores simulados:")
+print(valores[:15])
+hipergeometrica_sim.grafica(m_muestras=1000)
+```
+
+\newpage
+
+# **Variables Aleatorias Continuas**
+
+## **Distribución Uniforme Continua**
+
+<div style="text-align: justify;">
+
+> **$Definición:$** describe una variable aleatoria que puede tomar **cualquier valor dentro de un intervalo \([a, b]\)**, donde **todas las ocurrencias son igualmente probables**. Es una de las distribuciones más simples y sirve como base para generar números aleatorios continuos en simulaciones.
+
+### *Función de densidad:*
+
+$$
+f(x) =
+\begin{cases}
+\dfrac{1}{b - a}, & \text{si } a \leq x \leq b \\
+0, & \text{en otro caso}
+\end{cases}
+$$
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( a \)**: límite inferior del intervalo.  
+- **\( b \)**: límite superior del intervalo.  
+- **\( x \)**: variable continua dentro del rango \([a, b]\).  
+
+### *Propiedades básicas*  
+- Variable continua.  
+- Media: \( E[X] = \dfrac{a + b}{2} \).  
+- Varianza: \( Var[X] = \dfrac{(b - a)^2}{12} \).  
+- Densidad constante en el intervalo \([a, b]\).  
+
+### *Aplicaciones*  
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Generación de números aleatorios** | Base para obtener valores continuos equiprobables en simulaciones. |
+| **Modelos de incertidumbre** | Representa falta total de información sobre valores dentro de un rango. |
+| **Simulación física** | Modela variables con distribución uniforme en magnitudes o posiciones. |
+| **Análisis de riesgo** | Suposición inicial en modelos con información limitada. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class UniformeContinua:
+    """Simulación de una distribución Uniforme continua U(a, b)."""
+
+    def __init__(self, a=0.0, b=1.0, semilla=None):
+        """
+        Parámetros:
+        -----------
+        a : float
+            Límite inferior del intervalo.
+        b : float
+            Límite superior del intervalo.
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if not (a < b):
+            raise ValueError("Se requiere que a < b.")
+        self.a = float(a)
+        self.b = float(b)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve una lista con n valores simulados de U(a, b)."""
+        return np.random.uniform(self.a, self.b, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=30):
+        """Histograma y densidad teórica de la distribución Uniforme."""
+        datos = self.genera(n)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#59a14f', alpha=0.75,
+            label="Datos simulados"
+        )
+
+        x = np.linspace(self.a, self.b, 300)
+        y = np.ones_like(x) / (self.b - self.a)
+        plt.plot(x, y, 'r--', linewidth=2, label="Densidad teórica")
+
+        plt.title(f"Distribución Uniforme Continua (a={self.a}, b={self.b})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Densidad")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+uniforme_sim = UniformeContinua(a=2.5, b=7.5, semilla=123)
+valores = uniforme_sim.genera(n=1000)
+print("Primeros 15 valores simulados:")
+print(valores[:15])
+uniforme_sim.grafica(n=1000)
+
+```
+
+## **Distribución Exponencial**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución Exponencial** modela el **tiempo transcurrido entre eventos consecutivos** en un proceso de Poisson.  Es una distribución continua que se caracteriza por su propiedad de **falta de memoria**, lo que significa que la probabilidad de que ocurra un evento no depende del tiempo ya transcurrido.
+
+
+### *Función de densidad:*
+
+$$
+f(x) = \lambda e^{-\lambda x}, \quad \text{para } x \geq 0
+$$
+
+### *Aplicaciones*
+
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Llamadas telefónicas** | Tiempo entre llamadas que llegan a un centro de atención. |
+| **Confiabilidad de componentes** | Duración de vida útil de un dispositivo sin desgaste. |
+| **Comportamiento del consumidor** | Tiempo que pasa hasta que un cliente entra a una tienda. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class Exponencial:
+    """Simulación de una distribución Exponencial(λ)."""
+
+    def __init__(self, lambd=1.0, semilla=None):
+        if not (lambd > 0):
+            raise ValueError("El parámetro λ debe ser positivo.")
+        self.lambd = float(lambd)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve una lista con n valores simulados de Exponencial(λ)."""
+        return np.random.exponential(1 / self.lambd, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=30):
+        """Histograma de frecuencias relativas."""
+        datos = self.genera(n)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#76b7b2', alpha=0.75
+        )
+        plt.title(f"Distribución Exponencial (λ={self.lambd})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Tiempo entre eventos")
+        plt.ylabel("Frecuencia relativa")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+exponencial_sim = Exponencial(lambd=1.123, semilla=123)
+valores = exponencial_sim.genera(n=1000)
+print("Primeros 10 valores simulados:")
+print(valores[:10])
+exponencial_sim.grafica(n=1000)
+```
+
+## **Distribución Normal**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución Normal** es una de las más fundamentales en estadística.  Describe fenómenos naturales, sociales o económicos que presentan **variabilidad alrededor de un valor promedio**, mostrando una forma de **campana simétrica** centrada en su media.  Es ampliamente utilizada debido al **Teorema del Límite Central**, que explica por qué muchas variables tienden a seguir esta distribución.
+
+
+### *Función de densidad:*
+
+$$
+f(x) = \frac{1}{\sqrt{2\pi\sigma^2}} \, e^{ -\frac{(x - \mu)^2}{2\sigma^2} }, \quad x \in \mathbb{R}
+$$
+
+**Parámetros:**
+- \( \mu \): media o centro de la distribución  
+- \( \sigma \): desviación estándar, controla la dispersión o ancho de la curva  
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Mediciones biológicas** | Altura, peso o presión arterial en una población. |
+| **Evaluación académica** | Distribución de calificaciones o puntajes estandarizados. |
+| **Finanzas y riesgos** | Modela los rendimientos diarios de activos financieros. |
+| **Errores experimentales** | Representa la variación aleatoria en procesos de medición. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class Normal:
+    """Simulación de una distribución Normal(μ, σ)."""
+
+    def __init__(self, mu=0, sigma=1, semilla=None):
+        if not (sigma > 0):
+            raise ValueError("La desviación estándar σ debe ser positiva.")
+        self.mu = float(mu)
+        self.sigma = float(sigma)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve una lista con n valores simulados de Normal(μ, σ)."""
+        return np.random.normal(self.mu, self.sigma, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=40):
+        """Histograma de frecuencias relativas."""
+        datos = self.genera(n)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#59a14f', alpha=0.75
+        )
+        plt.title(f"Distribución Normal (μ={self.mu}, σ={self.sigma})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Frecuencia relativa")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+normal_sim = Normal(mu=10, sigma=21, semilla=123)
+valores = normal_sim.genera(n=3490)
+print("Primeros 25 valores simulados:")
+print(valores[:25])
+normal_sim.grafica(n=3490)
+```
+
+## **Distribución Log-Normal**
+
+<div style="text-align: justify;">
+
+> **$Definición:$** La **distribución Log-Normal** es una distribución continua cuya variable aleatoria \( X \) se obtiene como la **exponencial de una variable Normal**. Es decir, si \( Y = \ln(X) \sim \mathcal{N}(\mu, \sigma^2) \), entonces \( X \) sigue una **distribución Log-Normal**. Se caracteriza por su **asimetría positiva**, ya que solo toma valores positivos y presenta una larga cola hacia la derecha.
+
+### *Función de densidad:*
+
+$$
+f(x) = \frac{1}{x\sigma\sqrt{2\pi}} 
+       \, e^{ -\frac{(\ln x - \mu)^2}{2\sigma^2} }, 
+       \quad x > 0
+$$
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( \mu \)**: media de la variable normal asociada \( \ln(X) \).  
+- **\( \sigma \)**: desviación estándar de la variable normal asociada.  
+
+### *Propiedades básicas*  
+- Variable continua con soporte en \( (0, \infty) \).  
+- Media: \( E[X] = e^{\mu + \frac{\sigma^2}{2}} \).  
+- Varianza: \( Var[X] = (e^{\sigma^2} - 1)e^{2\mu + \sigma^2} \).  
+- Asimétrica hacia la derecha y siempre positiva.  
+
+### *Aplicaciones*  
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Finanzas** | Modela precios de activos y rendimientos acumulados (modelo de Black-Scholes). |
+| **Ciencias naturales** | Representa tamaños de partículas, tiempos de reacción o concentraciones químicas. |
+| **Ingeniería** | Modela tiempos de vida o fallas de componentes electrónicos. |
+| **Economía** | Describe distribuciones de ingreso o riqueza, donde predominan valores pequeños pero existen grandes outliers. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class LogNormal:
+    """Simulación de una distribución Log-Normal(μ, σ)."""
+
+    def __init__(self, mu=0.0, sigma=1.0, semilla=None):
+        """
+        Parámetros:
+        -----------
+        mu : float
+            Media de la variable normal subyacente.
+        sigma : float
+            Desviación estándar de la variable normal subyacente.
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if not (sigma > 0):
+            raise ValueError("σ debe ser positivo.")
+        self.mu = float(mu)
+        self.sigma = float(sigma)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve una lista con n valores simulados de la Log-Normal(μ, σ)."""
+        return np.random.lognormal(self.mu, self.sigma, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=30):
+        """Histograma con densidad teórica de la distribución Log-Normal."""
+        datos = self.genera(n)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#4e79a7', alpha=0.75,
+            label="Datos simulados"
+        )
+
+        x = np.linspace(0.001, max(datos), 300)
+        y = (1 / (x * self.sigma * np.sqrt(2 * np.pi))) * np.exp(
+            -((np.log(x) - self.mu) ** 2) / (2 * self.sigma ** 2)
+        )
+        plt.plot(x, y, 'r--', linewidth=2, label="Densidad teórica")
+
+        plt.title(f"Distribución Log-Normal (μ={self.mu}, σ={self.sigma})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Densidad")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+lognormal_sim = LogNormal(mu=0.5, sigma=0.7, semilla=123)
+valores = lognormal_sim.genera(n=1000)
+print("Primeros 15 valores simulados:")
+print(valores[:15])
+lognormal_sim.grafica(n=1000)
+```
+
+</div>
+
+
+## **Distribución Gamma**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución Gamma** es una distribución continua que modela el **tiempo total hasta que ocurren \( \alpha \) eventos** en un proceso de Poisson con tasa \( \beta \).  Puede interpretarse como la suma de \( \alpha \) variables exponenciales independientes y constituye una **generalización de la distribución Exponencial**.
+
+### *Función de densidad:*
+
+$$
+f(x) = \frac{\beta^\alpha}{\Gamma(\alpha)} \, x^{\alpha - 1} e^{-\beta x}, \quad x > 0
+$$
+
+**Parámetros:**
+
+- \( \alpha \): parámetro de forma, indica la cantidad esperada de eventos  
+- \( \beta \): parámetro de tasa, controla la velocidad del proceso  
+- \( \Gamma(\alpha) \): función gamma, que extiende el concepto de factorial  
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Procesos de llamadas** | Tiempo total hasta que una persona recibe \( \alpha \) llamadas. |
+| **Confiabilidad de sistemas** | Duración de vida de productos con múltiples fases de desgaste. |
+| **Teoría de colas** | Tiempo total de espera como suma de varios tiempos exponenciales. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import math
+import matplotlib
+matplotlib.use('Agg')  
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class Gamma:
+    """Simulación de una distribución Gamma(α, β) con parámetro de escala β."""
+
+    def __init__(self, alpha=1.0, beta=1.0, semilla=None):
+        if not (alpha > 0 and beta > 0):
+            raise ValueError("Los parámetros α y β deben ser positivos.")
+        self.alpha = float(alpha)   
+        self.beta  = float(beta)    
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve n valores simulados de Gamma(α, β)."""
+        return np.random.gamma(self.alpha, self.beta, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=30):
+        """Histograma de frecuencias relativas + densidad teórica."""
+        datos = self.genera(n)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(datos, bins=bins, density=True,
+                 edgecolor='black', color='#edc948', alpha=0.75)
+
+        
+        x = np.linspace(1e-9, max(datos), 300)
+        coef = 1.0 / ((self.beta**self.alpha) * math.gamma(self.alpha))
+        y = coef * (x**(self.alpha - 1.0)) * np.exp(-x / self.beta)
+        plt.plot(x, y, 'r--', linewidth=2, label="Curva teórica")
+
+        plt.title(f"Distribución Gamma (α={self.alpha}, β={self.beta})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Densidad")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+gamma_sim = Gamma(alpha=1.333, beta=3.111, semilla=123)
+valores = gamma_sim.genera(n=1000)
+print("Primeros 23 valores simulados:")
+print(valores[:23])
+gamma_sim.grafica(n=1000)
+```
+
+## **Distribución Beta**
+
+<div style="text-align: justify;">
+
+> **$Definición:$** Es una distribución continua definida en el intervalo \( (0, 1) \), controlada por dos parámetros positivos \( \alpha \) y \( \beta \). Es altamente flexible y se utiliza para modelar **proporciones**, **probabilidades**, y **variables acotadas**, adoptando formas simétricas o asimétricas según los parámetros.
+
+### *Función de densidad:*
+
+$$
+f(x) =
+\frac{1}{B(\alpha, \beta)} \,
+x^{\alpha - 1}
+(1 - x)^{\beta - 1},
+\quad 0 < x < 1
+$$
+
+donde:
+
+$$
+B(\alpha, \beta) = 
+\frac{\Gamma(\alpha)\Gamma(\beta)}{\Gamma(\alpha + \beta)}
+$$
+
+es la función Beta.
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( \alpha > 0 \)**: parámetro de forma (controla peso hacia la derecha).  
+- **\( \beta > 0 \)**: parámetro de forma (controla peso hacia la izquierda).  
+- **\( x \)**: variable continua dentro del intervalo \( (0,1) \).  
+
+### *Propiedades básicas*  
+- Soporte: \( 0 < x < 1 \).  
+- Media:  
+  \[
+  E[X] = \frac{\alpha}{\alpha + \beta}
+  \]
+- Varianza:  
+  \[
+  Var[X] = 
+  \frac{\alpha \beta}{(\alpha + \beta)^2 (\alpha + \beta + 1)}
+  \]
+- Puede ser **U-shaped, J-shaped**, simétrica o fuertemente sesgada.  
+
+### *Aplicaciones*  
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Probabilidades** | Modela creencias subjetivas en estadística Bayesiana (prior Beta). |
+| **Proporciones** | Porcentaje de éxito en un intervalo acotado a \([0,1]\). |
+| **Evaluación de riesgos** | Probabilidades de falla o tasas de ocurrencia con incertidumbre. |
+| **Simulación de sistemas** | Representa variables acotadas como eficiencia, cumplimiento o participación. |
+| **Modelos Bayesianos** | Distribución conjugada de la Bernoulli y la Binomial. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+from scipy.stats import beta as beta_dist   
+
+print("Python usado:", sys.executable)
+
+class BetaDist:
+    """Simulación de una distribución Beta(α, β)."""
+
+    def __init__(self, alpha=1.0, beta=1.0, semilla=None):
+        """
+        Parámetros:
+        -----------
+        alpha : float
+            Parámetro de forma α (> 0)
+        beta : float
+            Parámetro de forma β (> 0)
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if not (alpha > 0 and beta > 0):
+            raise ValueError("Los parámetros alpha y beta deben ser positivos.")
+        self.alpha = float(alpha)
+        self.beta = float(beta)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve n valores simulados de Beta(α, β)."""
+        return np.random.beta(self.alpha, self.beta, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=40):
+        """Histograma + densidad teórica."""
+        datos = self.genera(n)
+
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#76b7b2', alpha=0.75,
+            label="Datos simulados"
+        )
+
+        
+        x = np.linspace(0, 1, 400)
+        y = beta_dist.pdf(x, self.alpha, self.beta)
+        plt.plot(x, y, 'r--', linewidth=2, label="Densidad teórica")
+
+        plt.title(f"Distribución Beta (α={self.alpha}, β={self.beta})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Densidad")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+beta_sim = BetaDist(alpha=2.5, beta=4.0, semilla=123)
+vals = beta_sim.genera(n=1000)
+
+print("Primeros 20 valores simulados:")
+print(vals[:20])
+
+beta_sim.grafica(n=1000)
+
+```
+
+## **Distribución F de Fisher**
+
+<div style="text-align: justify;">
+
+> **$Definición:$** Es una distribución continua que surge como el **cociente entre dos variables Ji-cuadradas independientes** divididas entre sus respectivos grados de libertad. Se utiliza principalmente para comparar **dos varianzas** o evaluar la **significancia global** en modelos estadísticos como la regresión o el ANOVA.
+
+### *Definición matemática:*
+
+$$
+F = \frac{(U_1 / d_1)}{(U_2 / d_2)}, 
+\quad \text{donde } 
+U_1 \sim \chi^2(d_1), \;
+U_2 \sim \chi^2(d_2)
+$$
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( d_1 \)**: grados de libertad del numerador.  
+- **\( d_2 \)**: grados de libertad del denominador.  
+- **\( U_1, U_2 \)**: variables Ji-cuadradas independientes.  
+
+### *Función de densidad:*
+
+$$
+f(x) = 
+\frac{
+\sqrt{
+\frac{(d_1 x)^{d_1} d_2^{d_2}}{(d_1 x + d_2)^{d_1 + d_2}}
+}
+}{
+x \, B\!\left(\frac{d_1}{2}, \frac{d_2}{2}\right)
+}, 
+\quad x > 0
+$$
+
+donde \( B(\cdot, \cdot) \) es la función beta.
+
+### *Propiedades básicas*  
+- Variable continua con soporte en \( (0, \infty) \).  
+- Media: \( E[F] = \frac{d_2}{d_2 - 2} \), si \( d_2 > 2 \).  
+- Varianza: \( Var[F] = \frac{2 d_2^2 (d_1 + d_2 - 2)}{d_1 (d_2 - 2)^2 (d_2 - 4)} \), si \( d_2 > 4 \).  
+- Asimétrica hacia la derecha.  
+
+### *Aplicaciones*  
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Análisis de Varianza (ANOVA)** | Evalúa si existen diferencias significativas entre medias de varios grupos. |
+| **Regresión lineal** | Contrasta la significancia global del modelo mediante el estadístico F. |
+| **Comparación de varianzas** | Determina si dos poblaciones presentan la misma variabilidad. |
+| **Simulaciones estadísticas** | Genera distribuciones de referencia para pruebas de hipótesis sobre dispersión. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')   
+import matplotlib.pyplot as plt
+from scipy.stats import f as fisher_f   
+
+print("Python usado:", sys.executable)
+
+class Fisher:
+    """Simulación de una distribución F(d1, d2)."""
+
+    def __init__(self, d1=1, d2=1, semilla=None):
+        """
+        Parámetros:
+        -----------
+        d1 : float
+            Grados de libertad del numerador.
+        d2 : float
+            Grados de libertad del denominador.
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if not (d1 > 0 and d2 > 0):
+            raise ValueError("Los grados de libertad d1 y d2 deben ser positivos.")
+        self.d1 = float(d1)
+        self.d2 = float(d2)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve n valores simulados de F(d1, d2)."""
+        return np.random.f(self.d1, self.d2, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=40):
+        """Histograma + densidad teórica de la distribución F."""
+        datos = self.genera(n)
+
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#b07aa1', alpha=0.75,
+            label="Datos simulados"
+        )
+
+        
+        x = np.linspace(0, max(datos), 400)
+        y = fisher_f.pdf(x, self.d1, self.d2)
+        plt.plot(x, y, 'r--', linewidth=2, label="Densidad teórica")
+
+        plt.title(f"Distribución F de Fisher (d1={self.d1}, d2={self.d2})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Densidad")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+fisher_sim = Fisher(d1=5, d2=10, semilla=123)
+valores = fisher_sim.genera(n=1000)
+print("Primeros 15 valores simulados:")
+print(valores[:15])
+fisher_sim.grafica(n=1000)
+```
+
+</div>
+
+
+## **Distribución Ji - Cuadrada (\( \chi^2 \))**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución Ji-cuadrada (\( \chi^2 \))** es una distribución continua que se obtiene al sumar los cuadrados de \( k \) variables aleatorias normales estándar independientes:  
+
+$$
+X = \sum_{i=1}^k Z_i^2, \quad \text{donde } Z_i \sim \mathcal{N}(0,1)
+$$
+
+> Representa una familia de distribuciones determinadas por el número de **grados de libertad** \( k \), y desempeña un papel fundamental en la inferencia estadística.
+
+### *Función de densidad:*
+
+$$
+f(x) = \frac{1}{2^{k/2} \Gamma(k/2)} \, x^{(k/2)-1} e^{-x/2}, \quad x > 0
+$$
+
+**Parámetros:**
+
+- \( k \): número de grados de libertad  
+- \( \Gamma(\cdot) \): función gamma
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Pruebas de hipótesis** | Estadístico base en las pruebas \( \chi^2 \) de bondad de ajuste e independencia. |
+| **Estimación de varianza** | Distribución del estimador de la varianza en una población normal. |
+| **Otras distribuciones** | Base teórica para la t de Student y la F de Fisher. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import math
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class ChiCuadrada:
+    """Simulación de una distribución Chi-cuadrada con k grados de libertad."""
+
+    def __init__(self, k=1, semilla=None):
+        if not (k > 0):
+            raise ValueError("El parámetro k (grados de libertad) debe ser positivo.")
+        self.k = int(k)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve una lista con n valores simulados de χ²(k)."""
+        return np.random.chisquare(self.k, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=30):
+        """Histograma de frecuencias relativas + densidad teórica."""
+        datos = self.genera(n)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(datos, bins=bins, density=True,
+                 edgecolor='black', color='#af7aa1', alpha=0.75)
+
+        x = np.linspace(1e-9, max(datos), 300)
+        coef = 1 / ((2 ** (self.k / 2)) * math.gamma(self.k / 2))
+        y = coef * (x ** (self.k / 2 - 1)) * np.exp(-x / 2)
+        plt.plot(x, y, 'r--', linewidth=2, label="Curva teórica")
+
+        plt.title(f"Distribución χ² (k={self.k})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Densidad")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+chi_cuadrada_sim = ChiCuadrada(k=6, semilla=123)
+valores = chi_cuadrada_sim.genera(n=1000)
+print("Primeros 16 valores simulados:")
+print(valores[:16])
+chi_cuadrada_sim.grafica(n=1000)
+```
+
+## **Distribución Triangular**
+
+<div style="text-align: justify;">
+
+> **$Definición:** Es una distribución continua definida por un **mínimo (\(a\))**, un **máximo (\(b\))** y un **valor más probable o moda (\(c\))**, donde \(a \leq c \leq b\). Se utiliza cuando existe información limitada sobre una variable, pero se conocen sus límites y un valor central esperado. Su forma es una función lineal que asciende hasta la moda y luego desciende, formando un triángulo.
+
+### *Función de densidad:*
+
+$$
+f(x) =
+\begin{cases}
+0, & x < a \\
+\dfrac{2(x - a)}{(b - a)(c - a)}, & a \leq x < c \\
+\dfrac{2(b - x)}{(b - a)(b - c)}, & c \leq x \leq b \\
+0, & x > b
+\end{cases}
+$$
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( a \)**: valor mínimo (inicio del rango).  
+- **\( b \)**: valor máximo (fin del rango).  
+- **\( c \)**: moda o valor más probable.  
+
+### *Propiedades básicas*  
+- Variable continua con soporte en \([a, b]\).  
+- Media: \( E[X] = \dfrac{a + b + c}{3} \).  
+- Varianza: \( Var[X] = \dfrac{a^2 + b^2 + c^2 - ab - ac - bc}{18} \).  
+- Densidad con pendiente lineal ascendente y descendente.  
+
+### *Aplicaciones*  
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Gestión de proyectos (PERT)** | Estimación de duración o costos con valores optimista, más probable y pesimista. |
+| **Simulación de riesgos** | Modela incertidumbre cuando solo se conocen límites y un valor central estimado. |
+| **Modelos de ingeniería** | Representa variabilidad en medidas o tolerancias. |
+| **Análisis económico** | Aproximación simple a distribuciones empíricas asimétricas. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class triangular:
+    """Simulación de una distribución Triangular(a, b, c)."""
+
+    def __init__(self, a=0.0, b=1.0, c=0.5, semilla=None):
+        """
+        Parámetros:
+        -----------
+        a : float
+            Límite inferior del intervalo.
+        b : float
+            Límite superior del intervalo.
+        c : float
+            Moda o valor más probable (a ≤ c ≤ b).
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if not (a < b and a <= c <= b):
+            raise ValueError("Se requiere a < b y a ≤ c ≤ b.")
+        self.a = float(a)
+        self.b = float(b)
+        self.c = float(c)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve una lista con n valores simulados de la Triangular(a, b, c)."""
+        return np.random.triangular(self.a, self.c, self.b, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=30):
+        """Histograma con curva teórica de la distribución Triangular."""
+        datos = self.genera(n)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(
+            datos, bins=bins, density=True,
+            edgecolor='black', color='#edc948', alpha=0.75,
+            label="Datos simulados"
+        )
+
+        x = np.linspace(self.a, self.b, 300)
+        y = np.zeros_like(x)
+        left = (x < self.c)
+        right = (x >= self.c)
+        y[left] = 2 * (x[left] - self.a) / ((self.b - self.a) * (self.c - self.a))
+        y[right] = 2 * (self.b - x[right]) / ((self.b - self.a) * (self.b - self.c))
+        plt.plot(x, y, 'r--', linewidth=2, label="Densidad teórica")
+
+        plt.title(f"Distribución Triangular (a={self.a}, b={self.b}, c={self.c})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Densidad")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+triangular_sim = triangular(a=2, b=8, c=5, semilla=123)
+valores = triangular
+```
+
+## **Distribución t de Student**
+
+<div style="text-align: justify;">
+
+> **Definición:** La **distribución t de Student** surge de la razón entre una variable normal estándar y la raíz de una variable Ji-cuadrada escalada por sus grados de libertad.  
+Se utiliza principalmente cuando se desea **inferir sobre la media de una población normal con varianza desconocida** y el tamaño de muestra es pequeño.
+
+### *Función de densidad:*
+
+$$
+T = \frac{Z}{\sqrt{V / k}}, \quad \text{donde } Z \sim \mathcal{N}(0, 1), \quad V \sim \chi^2(k)
+$$
+
+**Parámetros:**
+
+- \( k \): grados de libertad  
+- \( Z \): variable normal estándar  
+- \( V \): variable Ji-cuadrada con \( k \) grados de libertad 
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Pruebas de hipótesis** | Evaluar si la media de una muestra difiere de un valor teórico cuando la varianza es desconocida. |
+| **Intervalos de confianza** | Construcción de intervalos para la media poblacional con muestras pequeñas. |
+| **Modelos de regresión** | Base para las pruebas t en los coeficientes de regresión. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import math
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class StudentT:
+    """Simulación de una distribución t de Student con k grados de libertad."""
+
+    def __init__(self, k=1, semilla=None):
+        if not (k > 0):
+            raise ValueError("El parámetro k (grados de libertad) debe ser positivo.")
+        self.k = int(k)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve una lista con n valores simulados de t(k)."""
+        return np.random.standard_t(self.k, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=30):
+        """Histograma de frecuencias relativas + densidad teórica."""
+        datos = self.genera(n)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(datos, bins=bins, density=True,
+                 edgecolor='black', color='#76b7b2', alpha=0.75)
+
+        x = np.linspace(min(datos), max(datos), 400)
+        coef = math.gamma((self.k + 1) / 2) / (math.sqrt(self.k * math.pi) * math.gamma(self.k / 2))
+        y = coef * (1 + (x**2) / self.k) ** (-(self.k + 1) / 2)
+        plt.plot(x, y, 'r--', linewidth=2, label="Curva teórica")
+
+        plt.title(f"Distribución t de Student (k={self.k})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Densidad")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+student_t_sim = StudentT(k=7, semilla=123)
+valores = student_t_sim.genera(n=800)
+print("Primeros 14 valores simulados:")
+print(valores[:14])
+student_t_sim.grafica(n=800)
+```
+
+\newpage
+
+# **Procesos Estocásticos**
+
+## **Caminata Aleatoria**
+
+<div style="text-align: justify;">
+
+> **$Definición:$** La **caminata aleatoria** es un proceso estocástico que describe la evolución de una variable que cambia en pasos sucesivos, donde cada paso es determinado por un resultado aleatorio.  En su forma más simple (caminata aleatoria simétrica), la posición se incrementa o decrementa en una unidad con igual probabilidad.  
+
+### *Definición matemática básica:*
+
+Para una caminata aleatoria simple en 1 dimensión:
+
+$$
+S_0 = 0, \quad
+S_n = S_{n-1} + X_n
+$$
+
+donde:
+
+$$
+X_n =
+\begin{cases}
++1, & \text{con probabilidad } p \\
+-1, & \text{con probabilidad } 1 - p
+\end{cases}
+$$
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( S_n \)**: posición después de \( n \) pasos.  
+- **\( X_n \)**: tamaño del paso (incremento aleatorio).  
+- **\( p \)**: probabilidad de dar un paso positivo.  
+- **\( 1 - p \)**: probabilidad de dar un paso negativo.  
+- **\( n \)**: número de pasos.  
+
+### *Propiedades básicas*  
+- Proceso discreto en tiempo y espacio.  
+- Para una caminata simétrica (\( p = 0.5 \)):  
+  - \( E[S_n] = 0 \).  
+  - \( Var[S_n] = n \).  
+- Presenta **trayectorias erráticas** y comportamiento difusivo.  
+- Es el análogo discreto del **Movimiento Browniano**.  
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')    
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class RandomWalk:
+    """Caminata aleatoria simple en 1 dimensión."""
+
+    def __init__(self, n_pasos=100, p_subir=0.5, semilla=None):
+        """
+        Parámetros:
+        -----------
+        n_pasos : int
+            Número total de pasos de la caminata.
+        p_subir : float
+            Probabilidad de subir (+1). (1 - p_subir) baja (-1).
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if not (0 <= p_subir <= 1):
+            raise ValueError("La probabilidad debe estar en [0,1].")
+        self.n = int(n_pasos)
+        self.p = float(p_subir)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self):
+        """Genera la caminata aleatoria: lista con posiciones desde 0 hasta n."""
+        pasos = np.random.choice([1, -1], size=self.n, p=[self.p, 1 - self.p])
+        return np.cumsum(pasos).tolist()
+
+    def grafica(self):
+        """Dibuja la caminata aleatoria."""
+        trayectoria = self.genera()
+        plt.figure(figsize=(7, 3.5))
+        plt.plot(trayectoria, color='#4e79a7', linewidth=2)
+        plt.axhline(0, color='black', linewidth=1, linestyle='--')
+        plt.title(f"Caminata Aleatoria 1D (n={self.n}, p={self.p})",
+                  fontsize=12, fontweight="bold")
+        plt.xlabel("Paso")
+        plt.ylabel("Posición")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+rw = RandomWalk(n_pasos=200, p_subir=0.5, semilla=123)
+
+tray = rw.genera()
+print("Primeros 20 valores de la caminata:")
+print(tray[:20])
+
+rw.grafica()
+```
+
+## **Proceso de Poisson**
+
+<div style="text-align: justify;">
+
+> **$Definición:$** Es un proceso estocástico que modela la ocurrencia de eventos **aleatorios en el tiempo**, bajo tres supuestos fundamentales: 
+
+> 1. **Independencia:** los eventos ocurren de forma independiente entre sí.  
+> 2. **Estacionariedad:** la tasa de ocurrencia es constante y vale \( \lambda \).  
+> 3. **No simultaneidad:** la probabilidad de que ocurran dos o más eventos en un instante es cero.  
+
+### *Representación matemática:*
+
+Sea \( N(t) \) el número de eventos ocurridos en el intervalo \([0,t]\).  
+El proceso sigue:
+
+$$
+P(N(t) = k) = \frac{e^{-\lambda t} (\lambda t)^k}{k!}, \quad k = 0, 1, 2, \dots
+$$
+
+y posee incrementos independientes:
+
+$$
+N(t+s) - N(t) \sim \text{Poisson}(\lambda s)
+$$
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( \lambda > 0 \)**: tasa de eventos por unidad de tiempo (intensidad).  
+- **\( N(t) \)**: número de eventos acumulados hasta el tiempo \(t\).  
+- **\( t \)**: horizonte temporal de observación.  
+
+### *Propiedades*  
+
+- **Incrementos independientes:**  
+  \[
+  N(t_2) - N(t_1) \;\perp\; N(t_1) - N(t_0)
+  \]
+
+- **Incrementos estacionarios:**  
+  \[
+  N(t+s) - N(t) \sim \text{Poisson}(\lambda s)
+  \]
+
+- **Distribución exponencial entre eventos:**  
+  El tiempo entre eventos (interarrival times)  
+  \[
+  T_i \sim \text{Exponencial}(\lambda)
+  \]
+
+- **Esperanza y varianza:**  
+  \[
+  E[N(t)] = Var[N(t)] = \lambda t
+  \]
+
+- **Proceso en tiempo continuo, valores discretos.**
+
+### *Aplicaciones*  
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Modelos de riesgo actuarial** | Conteo de siniestros en seguros, eventos de pérdida, llegadas de reclamaciones. |
+| **Teoría de colas y servidores** | Llegadas de clientes, llamadas o paquetes de datos a un sistema. |
+| **Física y telecomunicaciones** | Emisión de partículas, llegada de fotones o pulsos digitales. |
+| **Confiabilidad y fallas** | Modela la frecuencia de fallos de componentes en un periodo continuo. |
+| **Simulación estocástica** | Base para generar eventos aleatorios con tiempos entre llegadas exponenciales. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class ProcesoPoisson:
+    """Proceso de Poisson homogéneo con tasa λ."""
+
+    def __init__(self, lambd=1.0, t_max=10, semilla=None):
+        """
+        Parámetros:
+        -----------
+        lambd : float
+            Tasa del proceso (eventos por unidad de tiempo).
+        t_max : float
+            Tiempo máximo de observación.
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if lambd <= 0:
+            raise ValueError("λ debe ser positivo.")
+        self.lambd = float(lambd)
+        self.t_max = float(t_max)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera_tiempos(self):
+        """
+        Genera los tiempos de llegada usando tiempos entre eventos ~ Exp(λ).
+        Retorna una lista con los tiempos de arribo.
+        """
+        llegadas = []
+        tiempo = 0.0
+
+        while True:
+            tiempo += np.random.exponential(1 / self.lambd) 
+            if tiempo > self.t_max:
+                break
+            llegadas.append(tiempo)
+
+        return llegadas
+
+    def genera_proceso(self):
+        """
+        Retorna:
+        - tiempos: lista de tiempos de llegada
+        - conteos: proceso de conteo N(t)
+        """
+        tiempos = self.genera_tiempos()
+        conteos = np.arange(1, len(tiempos) + 1)
+        return tiempos, conteos
+
+    def grafica(self):
+        """Grafica el proceso de conteo N(t)."""
+        tiempos, conteos = self.genera_proceso()
+
+        plt.figure(figsize=(7, 3.5))
+        plt.step(tiempos, conteos, where='post',
+                 color="#59a14f", linewidth=2)
+
+        plt.title(f"Proceso de Poisson con λ={self.lambd}",
+                  fontsize=12, fontweight="bold")
+        plt.xlabel("Tiempo")
+        plt.ylabel("N(t)")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+pp = ProcesoPoisson(lambd=2.5, t_max=10, semilla=123)
+
+tiempos = pp.genera_tiempos()
+print("Primeros tiempos de llegada:", tiempos[:10])
+
+pp.grafica()
+```
+
+## **Líneas de Espera**
+
+<div style="text-align: justify;">
+
+> **$Definición:$** Es una rama de los procesos estocásticos que estudia sistemas donde **clientes** (personas, paquetes, tareas, llamadas, siniestros, etc.) **llegan a un servidor** para ser atendidos. El comportamiento del sistema se modela mediante procesos aleatorios que describen **tiempos de llegada**, **tiempos de servicio**, **longitudes de cola** y **probabilidades de congestión**.
+
+Los modelos más comunes se representan mediante la notación de **Kendall**:  
+\[
+A / B / C
+\]
+donde:  
+- **A** = proceso de llegada (ej. Poisson: M)  
+- **B** = distribución de tiempos de servicio  
+- **C** = número de servidores  
+
+Ejemplo: **M/M/1** = llegadas Poisson, servicio exponencial, un servidor.
+
+### *Modelo estocástico básico (M/M/1):*
+
+- Llegadas:  
+  \[
+  N(t) \sim \text{Poisson}(\lambda t)
+  \]
+- Tiempos entre llegadas:  
+  \[
+  T_i \sim \text{Exponencial}(\lambda)
+  \]
+- Tiempo de servicio:  
+  \[
+  S_i \sim \text{Exponencial}(\mu)
+  \]
+
+Condición de estabilidad:
+\[
+\rho = \frac{\lambda}{\mu} < 1
+\]
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( \lambda \)**: tasa de llegadas.  
+- **\( \mu \)**: tasa de servicio.  
+- **\( c \)**: número de servidores.  
+- **\( \rho = \frac{\lambda}{c\mu} \)**: grado de utilización del sistema.  
+- **\( L \)**: número esperado de clientes en el sistema.  
+- **\( W \)**: tiempo esperado en el sistema.  
+- **\( L_q, W_q \)**: longitud y tiempo de espera en cola.  
+
+### *Propiedades y resultados importantes (M/M/1)*  
+
+- Longitud media en el sistema:
+  \[
+  L = \frac{\rho}{1 - \rho}
+  \]
+- Tiempo medio en el sistema:
+  \[
+  W = \frac{1}{\mu - \lambda}
+  \]
+- Longitud en cola:
+  \[
+  L_q = \frac{\rho^2}{1 - \rho}
+  \]
+- Tiempo en cola:
+  \[
+  W_q = \frac{\rho}{\mu - \lambda}
+  \]
+
+### *Relación con procesos estocásticos*  
+
+- Las llegadas se modelan típicamente con **Procesos de Poisson**.  
+- Los tiempos de servicio suelen ser **Exponenciales** o **Gamma**.  
+- La longitud de la cola forma un **proceso de nacimiento y muerte**.  
+- Se conecta con las **Cademas de Markov** en tiempo continuo (CTMC).  
+- Permite análisis de estabilidad, congestión y optimización de sistemas reales.
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class MM1Queue:
+    """Simulación de una línea de espera M/M/1."""
+
+    def __init__(self, lambd=1.0, mu=1.5, n_clientes=200, semilla=None):
+        """
+        Parámetros:
+        -----------
+        lambd : float
+            Tasa de llegadas (λ).
+        mu : float
+            Tasa de servicio (μ).
+        n_clientes : int
+            Número total de clientes a simular.
+        semilla : int
+            Semilla opcional.
+        """
+        if lambd <= 0 or mu <= 0:
+            raise ValueError("λ y μ deben ser positivos.")
+        self.lambd = lambd
+        self.mu = mu
+        self.n = int(n_clientes)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def simula(self):
+        """Ejecuta la simulación y devuelve métricas clave."""
+        llegadas = np.cumsum(np.random.exponential(1/self.lambd, self.n))  
+        servicios = np.random.exponential(1/self.mu, self.n)              
+
+        inicio_servicio = np.zeros(self.n)
+        fin_servicio = np.zeros(self.n)
+
+        inicio_servicio[0] = llegadas[0]
+        fin_servicio[0] = inicio_servicio[0] + servicios[0]
+
+        for i in range(1, self.n):
+            inicio_servicio[i] = max(llegadas[i], fin_servicio[i-1])
+            fin_servicio[i] = inicio_servicio[i] + servicios[i]
+
+        tiempo_espera = inicio_servicio - llegadas
+        tiempo_sistema = fin_servicio - llegadas
+
+        return {
+            "llegadas": llegadas,
+            "inicio_servicio": inicio_servicio,
+            "fin_servicio": fin_servicio,
+            "tiempo_espera": tiempo_espera,
+            "tiempo_sistema": tiempo_sistema
+        }
+
+    def grafica(self):
+        """Grafica cómo evoluciona el número de clientes en el sistema."""
+        datos = self.simula()
+        lleg = datos["llegadas"]
+        fin = datos["fin_servicio"]
+
+        tiempos = np.sort(np.concatenate([lleg, fin]))
+        clientes = []
+
+        for t in tiempos:
+            en_sistema = np.sum((lleg <= t) & (fin > t))
+            clientes.append(en_sistema)
+
+        plt.figure(figsize=(7, 3.5))
+        plt.step(tiempos, clientes, where='post', color="#e15759", linewidth=2)
+        plt.title(f"Evolución de Clientes en un M/M/1 (λ={self.lambd}, μ={self.mu})",
+                  fontsize=12, fontweight="bold")
+        plt.xlabel("Tiempo")
+        plt.ylabel("Clientes en el sistema")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+mm1 = MM1Queue(lambd=1.2, mu=2.0, n_clientes=200, semilla=123)
+
+resultados = mm1.simula()
+print("Primeros tiempos de espera:", resultados["tiempo_espera"][:10])
+
+mm1.grafica()
+
+```
+
+## **Proceso de Wiener**
+
+<div style="text-align: justify;">
+
+> **$Definición:$** La **distribución t de Student** surge de la razón entre una variable normal estándar y la raíz de una variable Ji-cuadrada escalada por sus grados de libertad. Se utiliza principalmente cuando se desea **inferir sobre la media de una población normal con varianza desconocida** y el tamaño de muestra es pequeño.
+
+### *Función de densidad:*
+
+$$
+T = \frac{Z}{\sqrt{V / k}}, \quad \text{donde } Z \sim \mathcal{N}(0, 1), \quad V \sim \chi^2(k)
+$$
+
+**Parámetros:**
+
+- \( k \): grados de libertad  
+- \( Z \): variable normal estándar  
+- \( V \): variable Ji-cuadrada con \( k \) grados de libertad 
+
+### *Aplicaciones*
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Pruebas de hipótesis** | Evaluar si la media de una muestra difiere de un valor teórico cuando la varianza es desconocida. |
+| **Intervalos de confianza** | Construcción de intervalos para la media poblacional con muestras pequeñas. |
+| **Modelos de regresión** | Base para las pruebas t en los coeficientes de regresión. |
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import math
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class StudentT:
+    """Simulación de una distribución t de Student con k grados de libertad."""
+
+    def __init__(self, k=1, semilla=None):
+        if not (k > 0):
+            raise ValueError("El parámetro k (grados de libertad) debe ser positivo.")
+        self.k = int(k)
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def genera(self, n=1):
+        """Devuelve una lista con n valores simulados de t(k)."""
+        return np.random.standard_t(self.k, int(n)).tolist()
+
+    def grafica(self, n=1000, bins=30):
+        """Histograma de frecuencias relativas + densidad teórica."""
+        datos = self.genera(n)
+        plt.figure(figsize=(6.5, 3.5))
+        plt.hist(datos, bins=bins, density=True,
+                 edgecolor='black', color='#76b7b2', alpha=0.75)
+
+        
+        x = np.linspace(min(datos), max(datos), 400)
+        coef = math.gamma((self.k + 1) / 2) / (math.sqrt(self.k * math.pi) * math.gamma(self.k / 2))
+        y = coef * (1 + (x**2) / self.k) ** (-(self.k + 1) / 2)
+        plt.plot(x, y, 'r--', linewidth=2, label="Curva teórica")
+
+        plt.title(f"Distribución t de Student (k={self.k})",
+                  fontsize=12, fontweight='bold')
+        plt.xlabel("Valores simulados")
+        plt.ylabel("Densidad")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+student_t_sim = StudentT(k=7, semilla=123)
+valores = student_t_sim.genera(n=800)
+print("Primeros 14 valores simulados:")
+print(valores[:14])
+student_t_sim.grafica(n=800)
+```
+
+## **Simulación de Riesgo Compuesto**
+
+<div style="text-align: justify;"
+
+> **$Definición:$** El **riesgo compuesto de seguros** modela el **costo total de siniestros** en un periodo de tiempo \( t \), combinando:
+
+> - La **frecuencia de siniestros** (número de siniestros en el periodo).
+> - La **severidad o monto de siniestro** (tamaño individual de cada reclamación).
+
+> En el caso clásico de **modelo Poisson compuesto**, el número de siniestros se modela con un **Proceso de Poisson** y los montos de siniestro con una distribución continua.
+
+### *Modelo matemático (Poisson compuesto):*
+
+Sea:
+
+- \( N(t) \): número de siniestros en el intervalo \([0,t]\).  
+- \( X_i \): monto del \(i\)-ésimo siniestro.  
+
+Entonces, el **costo total de siniestros** en el tiempo \( t \) se define como:
+
+$$
+S(t) = \sum_{i=1}^{N(t)} X_i
+$$
+
+donde:
+
+- \( N(t) \sim \text{Poisson}(\lambda t) \)  
+- \( X_1, X_2, \dots \) son i.i.d. con alguna distribución de severidad (ej. Exponencial, Gamma, Log-normal).  
+- \( N(t) \) es independiente de los \( X_i \).
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( \lambda \)**: tasa de siniestros por unidad de tiempo (frecuencia esperada).  
+- **\( t \)**: horizonte de tiempo (por ejemplo, 1 año, 6 meses, etc.).  
+- **\( N(t) \)**: número de siniestros en el periodo; variable discreta.  
+- **\( X_i \)**: monto individual del siniestro (severidad).  
+- **Distribución de severidad**: puede ser Exponencial, Gamma, Log-normal, Pareto, etc.  
+- **\( S(t) \)**: riesgo agregado o costo total de siniestros en el periodo.
+
+### *Esquema de simulación del riesgo compuesto*   
+
+Para simular un **riesgo de seguros** en un periodo \( t \):
+
+1. **Definir las variables de entrada:**
+   - Tasa de frecuencia \( \lambda \) (por ejemplo, siniestros esperados por año).  
+   - Distribución de **monto de siniestro** \( X \) (parámetros de Exponencial, Gamma, Log-normal, etc.).  
+   - Horizonte de tiempo \( t \).  
+
+2. **Simular el número de siniestros (frecuencia):**
+   - Generar \( N(t) \sim \text{Poisson}(\lambda t) \).  
+   - Esto representa el **número de siniestros** en el periodo.
+
+3. **Simular los montos de siniestro (severidad):**
+   - Si \( N(t) = n \), generar \( n \) valores \( X_1, \dots, X_n \) de la distribución de severidad elegida.  
+   - Cada \( X_i \) es un **monto de siniestro**.
+
+4. **Calcular el riesgo agregado:**
+   - Sumar todos los siniestros:
+     \[
+     S(t) = \sum_{i=1}^{n} X_i
+     \]
+   - \( S(t) \) es el **costo total de siniestros** en el periodo.
+
+5. **Repetir muchas veces (simulación):**
+   - Repetir los pasos 2–4 varias veces para obtener una **distribución empírica** de \( S(t) \).  
+   - Con esto se pueden estimar:
+     - Valor Esperado \( E[S(t)] \)  
+     - Varianza \( Var[S(t)] \)  
+     - Cuantiles (VaR, TVaR) y métricas de riesgo.
+
+### *Aplicaciones*  
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Tarificación de seguros** | Estimar el costo esperado de siniestros para definir primas puras. |
+| **Cálculo de capital de riesgo** | Evaluar VaR/TVaR del riesgo agregado en un portafolio de pólizas. |
+| **Reaseguro** | Analizar el impacto de capas, franquicias y límites en el riesgo compuesto. |
+| **Simulación de escenarios** | Generar distribuciones de pérdidas anuales bajo distintos supuestos de frecuencia y severidad. |
+| **Gestión de reservas técnicas** | Estudiar la variabilidad del costo futuro de siniestros y su impacto en reservas. |
+
+</div>
+
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class RiesgoCompuesto:
+    """
+    Modelo de riesgo compuesto tipo Poisson:
+    N(t) ~ Poisson(λ t)
+    X_i  ~ severidad (Exponencial, Gamma o Log-normal)
+    S(t) = sum_{i=1}^{N(t)} X_i
+    """
+
+    def __init__(self, lambd=2.0, t=1.0,
+                 tipo_severidad="exponencial",
+                 params_severidad=None,
+                 semilla=None):
+        """
+        Parámetros:
+        -----------
+        lambd : float
+            Tasa de siniestros por unidad de tiempo (λ).
+        t : float
+            Horizonte de tiempo (por ejemplo, años).
+        tipo_severidad : str
+            'exponencial', 'gamma' o 'lognormal'.
+        params_severidad : dict
+            Parámetros de la severidad según el tipo:
+              - exponencial: {'lambd': λ_x}  (media = 1/λ_x)
+              - gamma      : {'alpha': a, 'beta': b} (shape a, scale b)
+              - lognormal  : {'mu': μ, 'sigma': σ}  (sobre log X)
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if lambd <= 0 or t <= 0:
+            raise ValueError("λ y t deben ser positivos.")
+        self.lambd = float(lambd)
+        self.t = float(t)
+        self.tipo_severidad = tipo_severidad.lower()
+        if params_severidad is None:
+            
+            if self.tipo_severidad == "exponencial":
+                params_severidad = {"lambd": 1.0}
+            elif self.tipo_severidad == "gamma":
+                params_severidad = {"alpha": 2.0, "beta": 1.0}
+            elif self.tipo_severidad == "lognormal":
+                params_severidad = {"mu": 0.0, "sigma": 0.6}
+            else:
+                raise ValueError("Tipo de severidad no reconocido.")
+        self.params = params_severidad
+
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def _simula_severidad(self, n):
+        """Genera n montos de siniestro según la severidad elegida."""
+        if n == 0:
+            return np.array([])
+
+        if self.tipo_severidad == "exponencial":
+            lam_x = self.params.get("lambd", 1.0)
+            if lam_x <= 0:
+                raise ValueError("λ_x de la severidad exponencial debe ser positivo.")
+            escala = 1.0 / lam_x
+            return np.random.exponential(scale=escala, size=n)
+
+        elif self.tipo_severidad == "gamma":
+            alpha = self.params.get("alpha", 2.0)
+            beta = self.params.get("beta", 1.0)   
+            if alpha <= 0 or beta <= 0:
+                raise ValueError("alpha y beta de la Gamma deben ser positivos.")
+            return np.random.gamma(shape=alpha, scale=beta, size=n)
+
+        elif self.tipo_severidad == "lognormal":
+            mu = self.params.get("mu", 0.0)
+            sigma = self.params.get("sigma", 0.6)
+            if sigma <= 0:
+                raise ValueError("σ de la Log-normal debe ser positivo.")
+            return np.random.lognormal(mean=mu, sigma=sigma, size=n)
+
+        else:
+            raise ValueError("Tipo de severidad no soportado.")
+
+    def simula_una(self):
+        """
+        Genera una realización de S(t):
+        1. N ~ Poisson(λ t)
+        2. X_i ~ severidad
+        3. S = suma X_i
+        Devuelve (N, S, vector_X)
+        """
+        N = np.random.poisson(self.lambd * self.t)
+        if N == 0:
+            return 0, 0.0, np.array([])
+        montos = self._simula_severidad(N)
+        S = float(montos.sum())
+        return N, S, montos
+
+    def simula_varios(self, n_sim=1000):
+        """Devuelve un vector con n_sim valores de S(t)."""
+        S_vals = np.zeros(int(n_sim))
+        for i in range(int(n_sim)):
+            _, S, _ = self.simula_una()
+            S_vals[i] = S
+        return S_vals
+
+    def resumen(self, n_sim=5000):
+        """Imprime resumen empírico de S(t)."""
+        S_vals = self.simula_varios(n_sim)
+        media = np.mean(S_vals)
+        var = np.var(S_vals, ddof=1)
+        q95 = np.quantile(S_vals, 0.95)
+        q99 = np.quantile(S_vals, 0.99)
+
+        print("Resumen empírico de S(t)")
+        print("-------------------------")
+        print(f"n simulaciones : {n_sim}")
+        print(f"E[S(t)] (media): {media:,.4f}")
+        print(f"Var[S(t)]     : {var:,.4f}")
+        print(f"VaR 95%       : {q95:,.4f}")
+        print(f"VaR 99%       : {q99:,.4f}")
+        return S_vals
+
+    def grafica(self, n_sim=5000, bins=40):
+        """Histograma del riesgo compuesto S(t)."""
+        S_vals = self.simula_varios(n_sim)
+        plt.figure(figsize=(7, 3.5))
+        plt.hist(
+            S_vals, bins=bins, density=True,
+            edgecolor="black", color="#4e79a7", alpha=0.75
+        )
+        plt.title(
+            f"Riesgo compuesto Poisson\nλ={self.lambd}, t={self.t}, severidad={self.tipo_severidad}",
+            fontsize=12, fontweight="bold"
+        )
+        plt.xlabel("S(t): costo total de siniestros")
+        plt.ylabel("Densidad empírica")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+        return S_vals
+
+modelo_rc = RiesgoCompuesto(
+    lambd=3.0,
+    t=1.0,
+    tipo_severidad="lognormal",
+    params_severidad={"mu": 8.0, "sigma": 0.7},
+    semilla=123
+)
+
+
+S_vals = modelo_rc.resumen(n_sim=5000)
+
+modelo_rc.grafica(n_sim=5000)
+```
+
+## **Modelo de Black & Scholes**
+
+<div style="text-align: justify;">
+
+> **$Definición:$**  El **modelo de Black-Scholes** supone que el **precio de un activo subyacente** \( S_t \) sigue un **Movimiento Browniano Geométrico (MBG)** en tiempo continuo. En un contexto de tasas de interés, podemos tomar la **TIR de un CETE a 28 días** como aproximación de la **tasa libre de riesgo \( r \)** para simular la evolución del precio y valorar derivados.
+
+El objetivo es **simular el precio de un activo** (por ejemplo, un instrumento ligado a la TIR del CETE) y analizar:
+
+- **\( S_t \)**: precio del subyacente.  
+- **CT**: precio de compra (costo inicial de la posición).  
+- **PT**: precio de venta (precio simulado al final del periodo).
+
+### 1. *Precio subyacente con Movimiento Browniano Geométrico*
+
+Bajo el modelo de MBG, el precio \( S_t \) sigue la EDE:
+
+$$
+dS_t = \mu S_t \, dt + \sigma S_t \, dW_t
+$$
+
+En medida **neutral al riesgo**, la deriva \(\mu\) se reemplaza por la tasa libre de riesgo \( r \) (por ejemplo, la TIR del CETE a 28 días):
+
+$$
+dS_t = r S_t \, dt + \sigma S_t \, dW_t
+$$
+
+La solución analítica para el precio en el tiempo \( T \) es:
+
+$$
+S_T = S_0 \exp\!\Bigg[\Big(r - \tfrac{1}{2}\sigma^2\Big)T + \sigma \sqrt{T} \, Z \Bigg],
+\quad Z \sim \mathcal{N}(0,1)
+$$
+
+</div>
+
+<div style="text-align: left;">
+
+### *Parámetros del Modelo*  
+
+- **\( S_0 \)**: precio inicial del activo (subyacente).  
+- **\( r \)**: tasa libre de riesgo, aproximada con la **TIR del CETE a 28 días** (en términos anuales).  
+- **\( T \)**: horizonte temporal (para un CETE 28 días, típicamente \( T = 28/360 \) o \( 28/365 \)).  
+- **\( \sigma \)**: volatilidad anual del precio del activo.  
+- **\( W_t \)**: movimiento browniano estándar.  
+- **CT**: precio de compra (normalmente \( \text{CT} = S_0 \)).  
+- **PT**: precio simulado de venta (por ejemplo, \( \text{PT} = S_T \)).  
+
+### 2. *Simulación de precio de compra (CT) y precio de venta (PT)*  
+
+En una simulación sencilla:
+
+1. **Fijar el precio inicial (CT):**  
+   \[
+   \text{CT} = S_0
+   \]
+
+2. **Simular el precio al vencimiento (PT) con MBG:**
+
+   - Elegir \( r \) = TIR CETE 28 días (anualizada).  
+   - Tomar \( T = 28/360 \) (u otra convención).  
+   - Generar un valor \( Z \sim \mathcal{N}(0,1) \).  
+   - Calcular:
+     \[
+     \text{PT} = S_T = S_0 \exp\!\Big[\big(r - \tfrac{1}{2}\sigma^2\big)T + \sigma\sqrt{T}\,Z\Big]
+     \]
+
+3. **Calcular el rendimiento o ganancia:**
+
+   - Ganancia en pesos:
+     \[
+     G = \text{PT} - \text{CT}
+     \]
+   - Rendimiento porcentual:
+     \[
+     R = \frac{\text{PT} - \text{CT}}{\text{CT}}
+     \]
+
+4. **Repetir muchas veces** para obtener una **distribución simulada** de posibles precios de venta y rendimientos.
+
+### *Aplicaciones*  
+
+| Escenario | Descripción breve |
+|------------|------------------|
+| **Simulación de precios** | Estudiar la distribución de posibles precios de un activo ligado a la TIR de un CETE a 28 días. |
+| **Gestión de riesgo** | Estimar pérdidas y ganancias potenciales (P&L), VaR o CVaR sobre la posición. |
+| **Valuación de derivados** | Usar el MBG como base para Black-Scholes al valorar opciones sobre tasas, bonos o ETFs ligados a CETES. |
+| **Análisis de estrategias** | Comparar CT y PT bajo distintos escenarios de volatilidad y niveles de tasa libre de riesgo. |
+</div>
+
+
+### *Código en Python por medio de Chunks:*
+
+```{r, eval = TRUE}
+library(reticulate)
+Sys.setenv(RETICULATE_PYTHON = reticulate::conda_python("r-reticulate"))
+py_config() 
+```
+
+```{python, eval = TRUE}
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+
+print("Python usado:", sys.executable)
+
+class BlackScholesCETE:
+    """
+    Simulación de precio bajo Movimiento Browniano Geométrico (MBG)
+    usando r como tasa libre de riesgo (p.ej. TIR de CETE a 28 días).
+    """
+
+    def __init__(self, S0=100.0, r=0.11, sigma=0.25, T=28/360, semilla=None):
+        """
+        Parámetros:
+        -----------
+        S0 : float
+            Precio inicial del activo (CT).
+        r : float
+            Tasa libre de riesgo anual (TIR CETE 28 días anualizada).
+        sigma : float
+            Volatilidad anual del precio del activo.
+        T : float
+            Horizonte temporal en años (por ejemplo, 28/360).
+        semilla : int, opcional
+            Semilla para reproducibilidad.
+        """
+        if S0 <= 0:
+            raise ValueError("S0 debe ser positivo.")
+        if sigma < 0:
+            raise ValueError("La volatilidad sigma no puede ser negativa.")
+        if T <= 0:
+            raise ValueError("T debe ser positivo.")
+
+        self.S0 = float(S0)
+        self.r = float(r)
+        self.sigma = float(sigma)
+        self.T = float(T)
+
+        if semilla is not None:
+            np.random.seed(semilla)
+
+    def simula_una(self):
+        """
+        Genera una simulación de:
+        - CT: precio de compra (S0)
+        - PT: precio al vencimiento S_T
+        - G : ganancia en pesos
+        - R : rendimiento porcentual
+        """
+        Z = np.random.normal(0.0, 1.0)
+        ST = self.S0 * np.exp(
+            (self.r - 0.5 * self.sigma**2) * self.T
+            + self.sigma * np.sqrt(self.T) * Z
+        )
+
+        CT = self.S0
+        PT = float(ST)
+        G = PT - CT
+        R = G / CT
+
+        return {"CT": CT, "PT": PT, "G": G, "R": R}
+
+
+    def simula_varios(self, n_sim=1000):
+        """
+        Genera n_sim simulaciones del precio final S_T
+        y devuelve diccionario con:
+        - CT (escalar)
+        - PT (vector)
+        - G  (vector)
+        - R  (vector)
+        """
+        n_sim = int(n_sim)
+        Z = np.random.normal(0.0, 1.0, size=n_sim)
+        ST = self.S0 * np.exp(
+            (self.r - 0.5 * self.sigma**2) * self.T
+            + self.sigma * np.sqrt(self.T) * Z
+        )
+
+        CT = self.S0
+        PT = ST
+        G = PT - CT
+        R = G / CT
+
+        return {"CT": CT, "PT": PT, "G": G, "R": R}
+
+    def resumen(self, n_sim=1000):
+        """
+        Imprime un resumen básico del rendimiento y la ganancia.
+        """
+        res = self.simula_varios(n_sim)
+        R = res["R"]
+        G = res["G"]
+
+        print("Resumen empírico de la posición (MBG / Black-Scholes)")
+        print("------------------------------------------------------")
+        print(f"Simulaciones        : {n_sim}")
+        print(f"Precio inicial CT   : {res['CT']:.4f}")
+        print(f"E[PT] (promedio)    : {np.mean(res['PT']):.4f}")
+        print(f"E[G]  (ganancia)    : {np.mean(G):.4f}")
+        print(f"E[R]  (rendimiento) : {np.mean(R):.4%}")
+        print(f"Desv.Est. R         : {np.std(R, ddof=1):.4%}")
+        print(f"VaR 95% R           : {np.quantile(R, 0.05):.4%}")
+        print(f"VaR 99% R           : {np.quantile(R, 0.01):.4%}")
+
+        return res
+
+    def grafica_precios(self, n_sim=1000, bins=40):
+        """Histograma de precios finales PT = S_T."""
+        res = self.simula_varios(n_sim)
+        PT = res["PT"]
+
+        plt.figure(figsize=(7, 3.5))
+        plt.hist(
+            PT, bins=bins, density=True,
+            edgecolor="black", color="#4e79a7", alpha=0.75
+        )
+        plt.axvline(self.S0, color="red", linestyle="--", linewidth=2,
+                    label="CT = S0")
+        plt.title(
+            f"Distribución simulada de precios S_T\n"
+            f"S0={self.S0}, r={self.r:.2%}, σ={self.sigma:.2%}, T={self.T:.4f}",
+            fontsize=11, fontweight="bold"
+        )
+        plt.xlabel("Precio al vencimiento (PT = S_T)")
+        plt.ylabel("Densidad empírica")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+    def grafica_rendimientos(self, n_sim=1000, bins=40):
+        """Histograma de rendimientos R = (PT - CT)/CT."""
+        res = self.simula_varios(n_sim)
+        R = res["R"]
+
+        plt.figure(figsize=(7, 3.5))
+        plt.hist(
+            R, bins=bins, density=True,
+            edgecolor="black", color="#f28e2b", alpha=0.75
+        )
+        plt.title(
+            f"Distribución simulada de rendimientos\n"
+            f"r={self.r:.2%}, σ={self.sigma:.2%}, T={self.T:.4f}",
+            fontsize=11, fontweight="bold"
+        )
+        plt.xlabel("Rendimiento R = (PT - CT)/CT")
+        plt.ylabel("Densidad empírica")
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.show()
+
+bs_cete = BlackScholesCETE(
+    S0=100.0,
+    r=0.115,
+    sigma=0.25,
+    T=28/360,
+    semilla=123
+)
+
+una = bs_cete.simula_una()
+print("\nSimulación individual:")
+print(f"CT = {una['CT']:.4f}")
+print(f"PT = {una['PT']:.4f}")
+print(f"G  = {una['G']:.4f}")
+print(f"R  = {una['R']:.4%}")
+
+res_all = bs_cete.resumen(n_sim=5000)
+bs_cete.grafica_precios(n_sim=5000)
+bs_cete.grafica_rendimientos(n_sim=5000)
+```
